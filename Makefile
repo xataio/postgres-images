@@ -235,6 +235,10 @@ test: ## Run tests on the built image
 .PHONY: build-and-test
 build-and-test: build-local test ## Build locally and run tests
 
+.PHONY: update-duckdb-extensions
+update-duckdb-extensions: ## Refresh the DuckDB extension pins for the DuckDB version in PG_DUCKDB_PKG
+	scripts/update-duckdb-extensions.sh $(patsubst duckdb%,%,$(filter duckdbv%,$(subst -, ,$(PG_DUCKDB_PKG))))
+
 .PHONY: setup-buildx
 setup-buildx: ## Setup Docker buildx for multi-platform builds
 	@if ! docker buildx ls | grep -q multiarch; then \

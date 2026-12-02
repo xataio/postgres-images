@@ -1,0 +1,35 @@
+name: Build DuckDB extensions image
+
+on:
+  workflow_dispatch:
+
+env:
+  IMAGE: ghcr.io/xataio/postgres-images/duckdb-extensions
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@4d04d5d9486b7bd6fa91e7baf45bbb4f8b9deedd # v4
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@b45d80f862d83dbcd57f89517bcf500b2ab88fb2 # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # The tag is derived from SHA256SUMS, so a pushed tag never changes.
+      - name: Build and push
+        run: |
+          tag="${IMAGE}:$(git hash-object docker/duckdb-extensions/SHA256SUMS | cut -c1-12)"
+          if docker buildx imagetools inspect "${tag}" >/dev/null 2>&1; then
+            echo "${tag} already exists"
+          else
+            docker buildx build --platform linux/amd64,linux/arm64 --push -t "${tag}" docker/duckdb-extensions
+          fi
+          docker buildx imagetools inspect "${tag}"
