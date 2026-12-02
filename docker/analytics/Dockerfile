@@ -1,8 +1,10 @@
 ARG CNPG_BASE=ghcr.io/cloudnative-pg/postgresql:17-minimal-bookworm
-ARG PG_DUCKDB_PKG=ghcr.io/xataio/postgres-images/pg-duckdb-pkg:v1.1.1-duckdbv1.4.3-pg17
+ARG PG_DUCKDB_PKG=ghcr.io/xataio/postgres-images/pg-duckdb-pkg:v1.1.1-duckdbv1.4.3-pg17-xata1
+ARG DUCKDB_EXTENSIONS=ghcr.io/xataio/postgres-images/duckdb-extensions:d10c027eaa57@sha256:b829bf585cd998b89192014c0f2e46105909dc293555b3f8463eeacad8a638a7
 
 # Stage: Get pg_duckdb package
 FROM ${PG_DUCKDB_PKG} AS pg_duckdb_pkg
+FROM ${DUCKDB_EXTENSIONS} AS duckdb_extensions
 
 # Main build stage
 FROM ${CNPG_BASE}
@@ -184,6 +186,13 @@ RUN --mount=type=secret,id=github_token \
 # Install pg_duckdb from pre-built package
 RUN --mount=from=pg_duckdb_pkg,source=/,target=/pg-duckdb-pkg \
     dpkg -i /pg-duckdb-pkg/pg-duckdb.deb
+
+# The pg_duckdb package defaults duckdb.extension_directory to this read-only
+# path and turns off autoinstall, so DuckDB never downloads an extension.
+COPY --from=duckdb_extensions / /usr/local/lib/duckdb/extensions/
+# Selects the bundled implementation build, so the extension does not look up
+# and download a newer one.
+ENV motherduck_ext_version=v1.4.3-2026-01-251
 
 
 # Remove tools

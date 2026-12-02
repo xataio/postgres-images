@@ -15,8 +15,9 @@ CNPG_BASE ?= ghcr.io/cloudnative-pg/postgresql:$(PG_TAG)-minimal-$(DEBIAN_SUITE)
 ifeq ($(PG_MAJOR),16)
 PG_DUCKDB_PKG ?= $(CNPG_BASE)
 else
-PG_DUCKDB_PKG ?= ghcr.io/xataio/postgres-images/pg-duckdb-pkg:v1.1.1-duckdbv1.4.3-pg$(PG_MAJOR)
+PG_DUCKDB_PKG ?= ghcr.io/xataio/postgres-images/pg-duckdb-pkg:v1.1.1-duckdbv1.4.3-pg$(PG_MAJOR)-xata1
 endif
+DUCKDB_EXTENSIONS ?= ghcr.io/xataio/postgres-images/duckdb-extensions:d10c027eaa57@sha256:b829bf585cd998b89192014c0f2e46105909dc293555b3f8463eeacad8a638a7
 DOCKERFILE_DIR ?= docker/custom-postgres
 DOCKERFILE ?= $(DOCKERFILE_DIR)/Dockerfile
 PLATFORMS ?= linux/amd64,linux/arm64
@@ -133,6 +134,7 @@ build-local: get-pg-version get-base-digest check-github-token ## Build image lo
 		--build-arg POSTGIS_CLI_VERSION_17=$(POSTGIS_CLI_VERSION_17) \
 		--build-arg PGDG_SUFFIX=$(PGDG_SUFFIX) \
 		--build-arg PG_DUCKDB_PKG=$(PG_DUCKDB_PKG) \
+		--build-arg DUCKDB_EXTENSIONS=$(DUCKDB_EXTENSIONS) \
 		--build-arg SECURITY_LIB=$(SECURITY_LIB) \
 		--secret id=github_token,src=/dev/stdin \
 		.
@@ -266,6 +268,7 @@ build-multiarch: get-pg-version get-base-digest check-github-token setup-buildx 
 		--build-arg POSTGIS_CLI_VERSION_17=$(POSTGIS_CLI_VERSION_17) \
 		--build-arg PGDG_SUFFIX=$(PGDG_SUFFIX) \
 		--build-arg PG_DUCKDB_PKG=$(PG_DUCKDB_PKG) \
+		--build-arg DUCKDB_EXTENSIONS=$(DUCKDB_EXTENSIONS) \
 		--build-arg SECURITY_LIB=$(SECURITY_LIB) \
 		--secret id=github_token,src=/dev/stdin \
 		.
@@ -287,6 +290,7 @@ push-arch: get-pg-version get-base-digest check-github-token setup-buildx ## Bui
 		--build-arg POSTGIS_CLI_VERSION_17=$(POSTGIS_CLI_VERSION_17) \
 		--build-arg PGDG_SUFFIX=$(PGDG_SUFFIX) \
 		--build-arg PG_DUCKDB_PKG=$(PG_DUCKDB_PKG) \
+		--build-arg DUCKDB_EXTENSIONS=$(DUCKDB_EXTENSIONS) \
 		--build-arg SECURITY_LIB=$(SECURITY_LIB) \
 		--secret id=github_token,src=/dev/stdin \
 		--output type=image,push=true \
