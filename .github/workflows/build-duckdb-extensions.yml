@@ -28,8 +28,21 @@ jobs:
         run: |
           tag="${IMAGE}:$(git hash-object docker/duckdb-extensions/SHA256SUMS | cut -c1-12)"
           if docker buildx imagetools inspect "${tag}" >/dev/null 2>&1; then
-            echo "${tag} already exists"
+            status="was already published"
           else
             docker buildx build --platform linux/amd64,linux/arm64 --push -t "${tag}" docker/duckdb-extensions
+            status="is published"
           fi
           docker buildx imagetools inspect "${tag}"
+          ref="${tag}@$(docker buildx imagetools inspect "${tag}" --format '{{.Manifest.Digest}}')"
+          if grep -qF "${ref}" Makefile && grep -qF "${ref}" docker/analytics/Dockerfile; then
+            next="On \`${GITHUB_REF_NAME}\`, the Makefile and docker/analytics/Dockerfile already use this reference."
+          else
+            next="Set \`DUCKDB_EXTENSIONS\` in the Makefile and in docker/analytics/Dockerfile to this reference."
+          fi
+          {
+            echo "\`${tag}\` ${status}. ${next}"
+            echo '```'
+            echo "${ref}"
+            echo '```'
+          } >> "${GITHUB_STEP_SUMMARY}"
