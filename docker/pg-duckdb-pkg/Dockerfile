@@ -35,11 +35,14 @@ RUN apt-get install -y --no-install-recommends \
     postgresql-server-dev-${PG_MAJOR} \
     && rm -rf /var/lib/apt/lists/*
 
+COPY docker/pg-duckdb-pkg/read-only-extensions.patch /tmp/
+
 # Build pg_duckdb
 RUN cd /tmp \
     && git clone https://github.com/duckdb/pg_duckdb.git \
     && cd pg_duckdb \
     && git checkout ${PG_DUCKDB_VERSION} \
+    && git apply /tmp/read-only-extensions.patch \
     && export DUCKDB_EXTENSION_REMOTE_URLS="" \
     && make GEN=ninja \
         BUILD_SHELL=0 BUILD_PYTHON=0 BUILD_UNITTESTS=0 BUILD_HTTPFS=0 \
