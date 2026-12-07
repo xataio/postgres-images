@@ -1,6 +1,6 @@
 ARG CNPG_BASE=ghcr.io/cloudnative-pg/postgresql:17-minimal-bookworm
 ARG PG_DUCKDB_PKG=ghcr.io/xataio/postgres-images/pg-duckdb-pkg:v1.1.1-duckdbv1.4.3-pg17-xata1
-ARG DUCKDB_EXTENSIONS=ghcr.io/xataio/postgres-images/duckdb-extensions:d10c027eaa57@sha256:b829bf585cd998b89192014c0f2e46105909dc293555b3f8463eeacad8a638a7
+ARG DUCKDB_EXTENSIONS=ghcr.io/xataio/postgres-images/duckdb-extensions:aa489ac8b7b3@sha256:27cfdfb07d277a89a11e3886805b6e65ee1684f151c778ee270c2056173a8dae
 
 # Stage: Get pg_duckdb package
 FROM ${PG_DUCKDB_PKG} AS pg_duckdb_pkg
