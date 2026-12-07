@@ -8,6 +8,7 @@ bb139b9fcfff7203c09b86ec49c45e70f63ab41d1d2ad93237a1c347770469e8  v1.4.3/linux_a
 78e8371fc25c5a15fc59a101441bc447ff6b0708d5fa2a4902f11cbab1267fd7  v1.4.3/linux_amd64/json.duckdb_extension
 e345e2333a4058614d53f429b77e1696968421a821e48850bb16c7eb169c6464  v1.4.3/linux_amd64/motherduck_impl.v1.4.3-2026-01-251.duckdb_extension
 aa5ceb049de994b79de18affb8d2b6cd1efd88018ede09d4b6da18e7b2d04e74  v1.4.3/linux_amd64/motherduck.duckdb_extension
+bd3077ba46c524a0440c810ae4067cee29e82ce4d95f40c44cfee1a5087d4afe  v1.4.3/linux_amd64/spatial.duckdb_extension
 35481153bbfac6a5cad4e26b5111321608ca93f38d4a5c451d501436530dc993  v1.4.3/linux_arm64/avro.duckdb_extension
 a3a04cc3f2187ffb9c9e1c8dc6ab2eebfaef80bd52b555a3b08d2f21ed807a90  v1.4.3/linux_arm64/aws.duckdb_extension
 53af773928b4736d2d557302ff88a80a4b57f2b679661606d3ef7107b7b72e08  v1.4.3/linux_arm64/azure.duckdb_extension
@@ -18,3 +19,4 @@ e6548710fb16e57be575f23c0b15960b137f9071917b3238878e051e35fff53e  v1.4.3/linux_a
 61fbac923f16b69a2a914edb88545ca3b38b20e4f83eebb6227440d493e955b3  v1.4.3/linux_arm64/json.duckdb_extension
 dc1c9b9b382013e72b4d62494c6e35ce42c1448fe7c70b1bd8006a543093a07d  v1.4.3/linux_arm64/motherduck_impl.v1.4.3-2026-01-251.duckdb_extension
 baf49f6ead490ba9ef2740ff67a3a94ac08e992c8bf512656db8e92401d200b4  v1.4.3/linux_arm64/motherduck.duckdb_extension
+cbb4ee47f3107a74fe7bf8a84bd9d34fc6b6a654fe58f2e68010ba9843a1322d  v1.4.3/linux_arm64/spatial.duckdb_extension

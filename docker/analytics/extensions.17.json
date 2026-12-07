@@ -828,7 +828,7 @@
         "CREATE TEMP TABLE test_duckdb (id INT, name TEXT) USING duckdb;",
         "INSERT INTO test_duckdb VALUES (1, 'test');",
         "SELECT * FROM test_duckdb;",
-        "SELECT duckdb.raw_query('LOAD avro; LOAD aws; LOAD azure; LOAD delta; LOAD httpfs; LOAD iceberg; LOAD icu; LOAD json; LOAD motherduck');"
+        "SELECT duckdb.raw_query('LOAD avro; LOAD aws; LOAD azure; LOAD delta; LOAD httpfs; LOAD iceberg; LOAD icu; LOAD json; LOAD motherduck; LOAD spatial');"
       ]
     }
   ],
