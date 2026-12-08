@@ -195,7 +195,7 @@ jobs:
           echo "Testing GIT_TOKEN access to xataio/xata-utils..."
           
           # Test repository access
-          response=$(curl -s -o /dev/null -w "%{http_code}" \
+          response=$(curl -sL -o /dev/null -w "%{http_code}" \
             -H "Authorization: token $GITHUB_TOKEN" \
             https://api.github.com/repos/xataio/xata-utils)
           
@@ -206,7 +206,7 @@ jobs:
           
             # Test the specific release
             echo "Testing release v0.2.0..."
-            release_response=$(curl -s -H "Authorization: token $GITHUB_TOKEN" \
+            release_response=$(curl -sL -H "Authorization: token $GITHUB_TOKEN" \
                  -H "Accept: application/vnd.github.v3+json" \
                  https://api.github.com/repos/xataio/xata-utils/releases/tags/v0.2.0)
           
@@ -215,7 +215,7 @@ jobs:
             else
               echo "Release v0.2.0 not found"
               echo "Available releases:"
-              curl -s -H "Authorization: token $GITHUB_TOKEN" \
+              curl -sL -H "Authorization: token $GITHUB_TOKEN" \
                    -H "Accept: application/vnd.github.v3+json" \
                    https://api.github.com/repos/xataio/xata-utils/releases \
               | jq -r '.[].tag_name' | head -5
@@ -437,7 +437,7 @@ jobs:
           echo "Testing GIT_TOKEN access to xataio/xata-utils..."
           
           # Test repository access
-          response=$(curl -s -o /dev/null -w "%{http_code}" \
+          response=$(curl -sL -o /dev/null -w "%{http_code}" \
             -H "Authorization: token $GITHUB_TOKEN" \
             https://api.github.com/repos/xataio/xata-utils)
           
@@ -448,7 +448,7 @@ jobs:
           
             # Test the specific release
             echo "Testing release v0.2.0..."
-            release_response=$(curl -s -H "Authorization: token $GITHUB_TOKEN" \
+            release_response=$(curl -sL -H "Authorization: token $GITHUB_TOKEN" \
                  -H "Accept: application/vnd.github.v3+json" \
                  https://api.github.com/repos/xataio/xata-utils/releases/tags/v0.2.0)
           
@@ -457,7 +457,7 @@ jobs:
             else
               echo "Release v0.2.0 not found"
               echo "Available releases:"
-              curl -s -H "Authorization: token $GITHUB_TOKEN" \
+              curl -sL -H "Authorization: token $GITHUB_TOKEN" \
                    -H "Accept: application/vnd.github.v3+json" \
                    https://api.github.com/repos/xataio/xata-utils/releases \
               | jq -r '.[].tag_name' | head -5

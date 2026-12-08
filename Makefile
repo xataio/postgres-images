@@ -375,7 +375,7 @@ push-both: check-github-token
 .PHONY: test-github-access
 test-github-access: check-github-token ## Test GitHub token access to xata-utils repository
 	@echo "Testing GitHub token access to xataio/xata-utils repository..."
-	@if curl -s -H "Authorization: token $(GITHUB_TOKEN)" \
+	@if curl -fsL -H "Authorization: token $(GITHUB_TOKEN)" \
 		-H "Accept: application/vnd.github.v3+json" \
 		"https://api.github.com/repos/xataio/xata-utils" >/dev/null 2>&1; then \
 		echo "✓ GitHub token has access to xataio/xata-utils repository"; \
