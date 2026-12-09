@@ -187,12 +187,21 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Generate Token
+        id: token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ vars.CLICKHOUSE_GHA_APP_ID }}
+          private-key: ${{ secrets.CLICKHOUSE_GHA_PRIVATE_KEY }}
+          owner: clickhouse
+          permission-contents: read
+
       # Test organization token access
       - name: Test organization token access
         env:
-          GITHUB_TOKEN: ${{ secrets.GIT_TOKEN }}
+          GITHUB_TOKEN: ${{ steps.token.outputs.token }}
         run: |
-          echo "Testing GIT_TOKEN access to ClickHouse/pgprivs..."
+          echo "Testing 'ClickHouse GHA' App Token access to ClickHouse/pgprivs..."
           
           # Test repository access
           response=$(curl -sL -o /dev/null -w "%{http_code}" \
@@ -325,7 +334,7 @@ jobs:
             echo "Folder: ${{ matrix.folder }}"
 
             # Show build info using make (with organization token)
-            GITHUB_TOKEN="${{ secrets.GIT_TOKEN }}" make show-info \
+            GITHUB_TOKEN="${{ steps.token.outputs.token }}" make show-info \
               DOCKERFILE_DIR="${DOCKERFILE_DIR}" \
               IMAGE_NAME="${IMAGE_NAME}" \
               CNPG_BASE="$cnpg_base" \
@@ -336,7 +345,7 @@ jobs:
             # For scheduled builds, check if base image changed
             should_build=true
             if [[ "${{ github.event_name }}" == "schedule" ]]; then
-              if ! GITHUB_TOKEN="${{ secrets.GIT_TOKEN }}" make check-base-updated \
+              if ! GITHUB_TOKEN="${{ steps.token.outputs.token }}" make check-base-updated \
                 DOCKERFILE_DIR="${DOCKERFILE_DIR}" \
                 IMAGE_NAME="${IMAGE_NAME}" \
                 CNPG_BASE="$cnpg_base" \
@@ -349,7 +358,7 @@ jobs:
             if [[ "$should_build" == "true" ]]; then
               # Build and test using make with organization token
               echo "Building and testing PG${pg_major} (AMD64)..."
-              GITHUB_TOKEN="${{ secrets.GIT_TOKEN }}" make build-and-test \
+              GITHUB_TOKEN="${{ steps.token.outputs.token }}" make build-and-test \
                 DOCKERFILE_DIR="${DOCKERFILE_DIR}" \
                 IMAGE_NAME="${IMAGE_NAME}" \
                 CNPG_BASE="$cnpg_base" \
@@ -381,11 +390,11 @@ jobs:
 
               # Test GitHub token access before pushing
               echo "Testing GitHub token access before push..."
-              GITHUB_TOKEN="${{ secrets.GIT_TOKEN }}" make test-github-access \
+              GITHUB_TOKEN="${{ steps.token.outputs.token }}" make test-github-access \
                 DOCKERFILE_DIR="${DOCKERFILE_DIR}" \
                 IMAGE_NAME="${IMAGE_NAME}"
 
-              GITHUB_TOKEN="${{ secrets.GIT_TOKEN }}" make push-arch \
+              GITHUB_TOKEN="${{ steps.token.outputs.token }}" make push-arch \
               DOCKERFILE_DIR="${DOCKERFILE_DIR}" \
               IMAGE_NAME="${IMAGE_NAME}" \
               CNPG_BASE="${!cnpg_base_var}" \
@@ -429,12 +438,21 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Generate Token
+        id: token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ vars.CLICKHOUSE_GHA_APP_ID }}
+          private-key: ${{ secrets.CLICKHOUSE_GHA_PRIVATE_KEY }}
+          owner: clickhouse
+          permission-contents: read
+
       # Test organization token access
       - name: Test organization token access
         env:
-          GITHUB_TOKEN: ${{ secrets.GIT_TOKEN }}
+          GITHUB_TOKEN: ${{ steps.token.outputs.token }}
         run: |
-          echo "Testing GIT_TOKEN access to ClickHouse/pgprivs..."
+          echo "Testing 'ClickHouse GHA' App Token access to ClickHouse/pgprivs..."
           
           # Test repository access
           response=$(curl -sL -o /dev/null -w "%{http_code}" \
@@ -567,7 +585,7 @@ jobs:
             echo "Folder: ${{ matrix.folder }}"
 
             # Show build info using make (with organization token)
-            GITHUB_TOKEN="${{ secrets.GIT_TOKEN }}" make show-info \
+            GITHUB_TOKEN="${{ steps.token.outputs.token }}" make show-info \
               DOCKERFILE_DIR="${DOCKERFILE_DIR}" \
               IMAGE_NAME="${IMAGE_NAME}" \
               CNPG_BASE="$cnpg_base" \
@@ -578,7 +596,7 @@ jobs:
             # For scheduled builds, check if base image changed
             should_build=true
             if [[ "${{ github.event_name }}" == "schedule" ]]; then
-              if ! GITHUB_TOKEN="${{ secrets.GIT_TOKEN }}" make check-base-updated \
+              if ! GITHUB_TOKEN="${{ steps.token.outputs.token }}" make check-base-updated \
                 DOCKERFILE_DIR="${DOCKERFILE_DIR}" \
                 IMAGE_NAME="${IMAGE_NAME}" \
                 CNPG_BASE="$cnpg_base" \
@@ -591,7 +609,7 @@ jobs:
             if [[ "$should_build" == "true" ]]; then
               # Build and test using make with organization token
               echo "Building and testing PG${pg_major} (ARM64)..."
-              GITHUB_TOKEN="${{ secrets.GIT_TOKEN }}" make build-and-test \
+              GITHUB_TOKEN="${{ steps.token.outputs.token }}" make build-and-test \
                 DOCKERFILE_DIR="${DOCKERFILE_DIR}" \
                 IMAGE_NAME="${IMAGE_NAME}" \
                 CNPG_BASE="$cnpg_base" \
@@ -624,11 +642,11 @@ jobs:
 
               # Test GitHub token access before pushing
               echo "Testing GitHub token access before push..."
-              GITHUB_TOKEN="${{ secrets.GIT_TOKEN }}" make test-github-access \
+              GITHUB_TOKEN="${{ steps.token.outputs.token }}" make test-github-access \
                 DOCKERFILE_DIR="${DOCKERFILE_DIR}" \
                 IMAGE_NAME="${IMAGE_NAME}"
 
-              GITHUB_TOKEN="${{ secrets.GIT_TOKEN }}" make push-arch \
+              GITHUB_TOKEN="${{ steps.token.outputs.token }}" make push-arch \
               DOCKERFILE_DIR="${DOCKERFILE_DIR}" \
               IMAGE_NAME="${IMAGE_NAME}" \
               CNPG_BASE="${!cnpg_base_var}" \
@@ -832,9 +850,18 @@ jobs:
           pattern: version-info-*
           path: all-versions/
 
+      - name: Generate Token
+        id: token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ vars.CLICKHOUSE_GHA_APP_ID }}
+          private-key: ${{ secrets.CLICKHOUSE_GHA_PRIVATE_KEY }}
+          owner: clickhouse
+          permission-contents: read
+
       - name: Combine version data and trigger sync
         env:
-          GH_TOKEN: ${{ secrets.GIT_TOKEN }}
+          GH_TOKEN: ${{ steps.token.outputs.token }}
         run: |
           set -euo pipefail
 
