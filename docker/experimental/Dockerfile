@@ -169,7 +169,7 @@ RUN pgbackrest version
 RUN --mount=type=secret,id=github_token \
     ARCH=$(dpkg --print-architecture) && \
     if [ ! -f "/run/secrets/github_token" ]; then \
-        echo "ERROR: GitHub token secret is required to access private xata-utils repository"; \
+        echo "ERROR: GitHub token secret is required to access private pgprivs repository"; \
         exit 1; \
     fi && \
     GITHUB_TOKEN=$(cat /run/secrets/github_token) && \
@@ -184,7 +184,7 @@ RUN --mount=type=secret,id=github_token \
     RELEASE_INFO=$(wget --tries=5 --waitretry=10 --retry-connrefused --retry-on-http-error=429,500,502,503,504 --header="Authorization: token $GITHUB_TOKEN" \
                         --header="Accept: application/vnd.github.v3+json" \
                         -O- -q \
-                        "https://api.github.com/repos/xataio/xata-utils/releases/tags/${XATA_VERSION}") && \
+                        "https://api.github.com/repos/ClickHouse/pgprivs/releases/tags/${XATA_VERSION}") && \
     ASSET_NAME="xatautils-${XATA_VERSION}-pg${PG_MAJOR}-${ARCH}-linux-gnu.deb" && \
     echo "Downloading xatautils extension: ${ASSET_NAME}..." && \
     DOWNLOAD_URL=$(printf '%s' "$RELEASE_INFO" | jq -r ".assets[] | select(.name==\"$ASSET_NAME\") | .url") && \

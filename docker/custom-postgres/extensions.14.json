@@ -771,7 +771,7 @@
       "name": "xatautils",
       "version": "0.3.17",
       "description": "Xata utilities (built from source)",
-      "docs_url": "https://github.com/xataio/xata-utils",
+      "docs_url": "https://github.com/ClickHouse/pgprivs",
       "preload_required": true,
       "test_enabled": false,
       "file_check": "/usr/lib/postgresql/14/lib/xatautils.so"

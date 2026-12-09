@@ -173,9 +173,9 @@
       "commitMessageTopic": "Percona packages"
     },
     {
-      "description": "xata-utils is private. Do not copy its release notes into PRs in this public repository.",
+      "description": "pgprivs is private. Do not copy its release notes into PRs in this public repository.",
       "matchPackageNames": [
-        "xataio/xata-utils"
+        "ClickHouse/pgprivs"
       ],
       "fetchChangeLogs": "off"
     }

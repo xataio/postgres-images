@@ -192,12 +192,12 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GIT_TOKEN }}
         run: |
-          echo "Testing GIT_TOKEN access to xataio/xata-utils..."
+          echo "Testing GIT_TOKEN access to ClickHouse/pgprivs..."
           
           # Test repository access
           response=$(curl -sL -o /dev/null -w "%{http_code}" \
             -H "Authorization: token $GITHUB_TOKEN" \
-            https://api.github.com/repos/xataio/xata-utils)
+            https://api.github.com/repos/ClickHouse/pgprivs)
           
           echo "Repository access response: $response"
           
@@ -208,7 +208,7 @@ jobs:
             echo "Testing release v0.2.0..."
             release_response=$(curl -sL -H "Authorization: token $GITHUB_TOKEN" \
                  -H "Accept: application/vnd.github.v3+json" \
-                 https://api.github.com/repos/xataio/xata-utils/releases/tags/v0.2.0)
+                 https://api.github.com/repos/ClickHouse/pgprivs/releases/tags/v0.2.0)
           
             if echo "$release_response" | jq -e '.tag_name' >/dev/null 2>&1; then
               echo "Release v0.2.0 found"
@@ -217,7 +217,7 @@ jobs:
               echo "Available releases:"
               curl -sL -H "Authorization: token $GITHUB_TOKEN" \
                    -H "Accept: application/vnd.github.v3+json" \
-                   https://api.github.com/repos/xataio/xata-utils/releases \
+                   https://api.github.com/repos/ClickHouse/pgprivs/releases \
               | jq -r '.[].tag_name' | head -5
             fi
           else
@@ -434,12 +434,12 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GIT_TOKEN }}
         run: |
-          echo "Testing GIT_TOKEN access to xataio/xata-utils..."
+          echo "Testing GIT_TOKEN access to ClickHouse/pgprivs..."
           
           # Test repository access
           response=$(curl -sL -o /dev/null -w "%{http_code}" \
             -H "Authorization: token $GITHUB_TOKEN" \
-            https://api.github.com/repos/xataio/xata-utils)
+            https://api.github.com/repos/ClickHouse/pgprivs)
           
           echo "Repository access response: $response"
           
@@ -450,7 +450,7 @@ jobs:
             echo "Testing release v0.2.0..."
             release_response=$(curl -sL -H "Authorization: token $GITHUB_TOKEN" \
                  -H "Accept: application/vnd.github.v3+json" \
-                 https://api.github.com/repos/xataio/xata-utils/releases/tags/v0.2.0)
+                 https://api.github.com/repos/ClickHouse/pgprivs/releases/tags/v0.2.0)
           
             if echo "$release_response" | jq -e '.tag_name' >/dev/null 2>&1; then
               echo "Release v0.2.0 found"
@@ -459,7 +459,7 @@ jobs:
               echo "Available releases:"
               curl -sL -H "Authorization: token $GITHUB_TOKEN" \
                    -H "Accept: application/vnd.github.v3+json" \
-                   https://api.github.com/repos/xataio/xata-utils/releases \
+                   https://api.github.com/repos/ClickHouse/pgprivs/releases \
               | jq -r '.[].tag_name' | head -5
             fi
           else
