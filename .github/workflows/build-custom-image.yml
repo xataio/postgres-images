@@ -152,6 +152,17 @@ jobs:
               | select(.config.pg_versions | length > 0)
             ]' <<<"$matrix")"
 
+          # A GitHub App token expires after 1 hour, and a build job uses one
+          # token for all of its majors. Six majors in one job take more than
+          # an hour, so each entry builds at most 3.
+          matrix="$(jq '
+            .include |= [
+              .[] as $item
+              | $item.config.pg_versions as $v
+              | range(0; $v | length; 3) as $start
+              | $item | .config.pg_versions = $v[$start:$start + 3]
+            ]' <<<"$matrix")"
+
           matrix="$(jq -c . <<<"$matrix")"
           echo "matrix=$matrix" >> $GITHUB_OUTPUT
           echo "Generated matrix: $matrix"
@@ -850,18 +861,9 @@ jobs:
           pattern: version-info-*
           path: all-versions/
 
-      - name: Generate Token
-        id: token
-        uses: actions/create-github-app-token@v3
-        with:
-          app-id: ${{ vars.CLICKHOUSE_GHA_APP_ID }}
-          private-key: ${{ secrets.CLICKHOUSE_GHA_PRIVATE_KEY }}
-          owner: clickhouse
-          permission-contents: read
-
       - name: Combine version data and trigger sync
         env:
-          GH_TOKEN: ${{ steps.token.outputs.token }}
+          GH_TOKEN: ${{ secrets.GIT_TOKEN }}
         run: |
           set -euo pipefail
 
