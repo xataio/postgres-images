@@ -2,7 +2,7 @@
   "name": "pgprivs",
   "version": "0.3.17",
   "description": "Privilege controls for database roles",
-  "docs_url": "https://github.com/xataio/xata-utils",
+  "docs_url": "https://github.com/ClickHouse/pgprivs",
   "preload_required": true,
   "test_enabled": true,
   "test_commands": [

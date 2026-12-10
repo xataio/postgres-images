@@ -131,7 +131,7 @@ RUN . /etc/os-release && \
 # Verify pgbackrest installation
 RUN pgbackrest version
 
-# Security library package from the xata-utils release: xatautils, or pgprivs,
+# Security library package from the ClickHouse/pgprivs release: xatautils, or pgprivs,
 # which is the same library built under another name.
 ARG SECURITY_LIB=xatautils
 
@@ -139,7 +139,7 @@ ARG SECURITY_LIB=xatautils
 RUN --mount=type=secret,id=github_token \
     ARCH=$(dpkg --print-architecture) && \
     if [ ! -f "/run/secrets/github_token" ]; then \
-        echo "ERROR: GitHub token secret is required to access private xata-utils repository"; \
+        echo "ERROR: GitHub token secret is required to access private pgprivs repository"; \
         exit 1; \
     fi && \
     GITHUB_TOKEN=$(cat /run/secrets/github_token) && \
@@ -154,7 +154,7 @@ RUN --mount=type=secret,id=github_token \
     RELEASE_INFO=$(wget --tries=5 --waitretry=10 --retry-connrefused --retry-on-http-error=429,500,502,503,504 --header="Authorization: token $GITHUB_TOKEN" \
                         --header="Accept: application/vnd.github.v3+json" \
                         -O- -q \
-                        "https://api.github.com/repos/xataio/xata-utils/releases/tags/${LIB_VERSION}") && \
+                        "https://api.github.com/repos/ClickHouse/pgprivs/releases/tags/${LIB_VERSION}") && \
     . /etc/os-release && \
     ASSET_NAME="${SECURITY_LIB}-${LIB_VERSION}-pg${PG_MAJOR}-${ARCH}-${VERSION_CODENAME}-linux-gnu.deb" && \
     echo "Downloading ${SECURITY_LIB} extension: ${ASSET_NAME}..." && \

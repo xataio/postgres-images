@@ -48,7 +48,7 @@ GITHUB_TOKEN ?= $(shell echo $$GITHUB_TOKEN)
 
 # Validate GitHub token is available
 ifndef GITHUB_TOKEN
-$(warning GITHUB_TOKEN is not set - this will cause builds to fail when accessing private xata-utils repository)
+$(warning GITHUB_TOKEN is not set - this will cause builds to fail when accessing private pgprivs repository)
 endif
 
 # Derived variables
@@ -99,8 +99,8 @@ get-base-digest: pull-base ## Get base image digest
 .PHONY: check-github-token
 check-github-token: ## Check if GitHub token is set
 	@if [ -z "$(GITHUB_TOKEN)" ]; then \
-		echo "ERROR: GITHUB_TOKEN environment variable is required for accessing private xata-utils repository"; \
-		echo "Please set GITHUB_TOKEN with a token that has read access to the xataio/xata-utils repository"; \
+		echo "ERROR: GITHUB_TOKEN environment variable is required for accessing private pgprivs repository"; \
+		echo "Please set GITHUB_TOKEN with a token that has read access to the ClickHouse/pgprivs repository"; \
 		echo ""; \
 		echo "Example:"; \
 		echo "  export GITHUB_TOKEN=\"ghp_your_token_here\""; \
@@ -108,11 +108,11 @@ check-github-token: ## Check if GitHub token is set
 		echo ""; \
 		echo "Token requirements:"; \
 		echo "  - 'repo' scope for private repository access"; \
-		echo "  - Read access to xataio/xata-utils repository"; \
+		echo "  - Read access to ClickHouse/pgprivs repository"; \
 		exit 1; \
 	else \
 		echo "✓ GitHub token is set (length: $$(echo '$(GITHUB_TOKEN)' | wc -c) chars)"; \
-		echo "✓ Ready to access private xata-utils repository"; \
+		echo "✓ Ready to access private pgprivs repository"; \
 	fi
 
 .PHONY: build-local
@@ -371,20 +371,20 @@ push-both: check-github-token
 	$(MAKE) push-arch PG_MAJOR=17 IMAGE_TAG=pg17
 	$(MAKE) push-arch PG_MAJOR=18 IMAGE_TAG=pg18
 
-# Test GitHub token access to xata-utils repository
+# Test GitHub token access to pgprivs repository
 .PHONY: test-github-access
-test-github-access: check-github-token ## Test GitHub token access to xata-utils repository
-	@echo "Testing GitHub token access to xataio/xata-utils repository..."
+test-github-access: check-github-token ## Test GitHub token access to pgprivs repository
+	@echo "Testing GitHub token access to ClickHouse/pgprivs repository..."
 	@if curl -fsL -H "Authorization: token $(GITHUB_TOKEN)" \
 		-H "Accept: application/vnd.github.v3+json" \
-		"https://api.github.com/repos/xataio/xata-utils" >/dev/null 2>&1; then \
-		echo "✓ GitHub token has access to xataio/xata-utils repository"; \
+		"https://api.github.com/repos/ClickHouse/pgprivs" >/dev/null 2>&1; then \
+		echo "✓ GitHub token has access to ClickHouse/pgprivs repository"; \
 	else \
-		echo "✗ GitHub token does NOT have access to xataio/xata-utils repository"; \
+		echo "✗ GitHub token does NOT have access to ClickHouse/pgprivs repository"; \
 		echo "Please ensure:"; \
 		echo "  1. Token has 'repo' scope"; \
-		echo "  2. Token has access to xataio organization"; \
-		echo "  3. Token has read access to xata-utils repository"; \
+		echo "  2. Token has access to the ClickHouse organization"; \
+		echo "  3. Token has read access to pgprivs repository"; \
 		exit 1; \
 	fi
 
