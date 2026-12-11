@@ -369,8 +369,8 @@
     {
       "name": "vector",
       "package": "postgresql-15-pgvector",
-      "package_version": "0.8.7-2.pgdg12+1",
-      "version": "0.8.7",
+      "package_version": "1.0.0-1.pgdg12+1",
+      "version": "1.0.0",
       "description": "Vector similarity search for PostgreSQL",
       "docs_url": "https://github.com/pgvector/pgvector",
       "preload_required": false,
