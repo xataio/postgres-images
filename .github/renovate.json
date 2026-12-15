@@ -59,6 +59,57 @@
       "datasourceTemplate": "github-releases",
       "extractVersionTemplate": "^v(?<version>.+)$",
       "versioningTemplate": "semver"
+    },
+    {
+      "description": "Debian base image in docker-bake.hcl, pinned by digest",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^docker-bake\\.hcl$/"
+      ],
+      "matchStrings": [
+        "\\bbase\\s*=\\s*\"(?<depName>debian):(?<currentValue>[^\"@]+)@(?<currentDigest>sha256:[a-f0-9]{64})\""
+      ],
+      "datasourceTemplate": "docker",
+      "versioningTemplate": "docker"
+    },
+    {
+      "description": "postgresql-<major> in postgresVersions in docker-bake.hcl. The package name holds the major, so an update never crosses majors.",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^docker-bake\\.hcl$/"
+      ],
+      "matchStrings": [
+        "\"(?<depName>\\d+)\"\\s*=\\s*\"(?<currentValue>\\d+\\.\\d+-[^\"]+\\.pgdg12\\+\\d+)\""
+      ],
+      "depNameTemplate": "postgresql-{{{depName}}}",
+      "datasourceTemplate": "deb",
+      "versioningTemplate": "deb"
+    },
+    {
+      "description": "pgBackRest pin in docker-bake.hcl",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^docker-bake\\.hcl$/"
+      ],
+      "matchStrings": [
+        "\\bpgbackrestVersion\\s*=\\s*\"(?<currentValue>[^\"]+)\""
+      ],
+      "depNameTemplate": "pgbackrest",
+      "datasourceTemplate": "deb",
+      "versioningTemplate": "deb"
+    },
+    {
+      "description": "PostGIS CLI pin in docker-bake.hcl",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^docker-bake\\.hcl$/"
+      ],
+      "matchStrings": [
+        "\\bpostgisCliVersion\\s*=\\s*\"(?<currentValue>[^\"]+)\""
+      ],
+      "depNameTemplate": "postgis",
+      "datasourceTemplate": "deb",
+      "versioningTemplate": "deb"
     }
   ],
   "packageRules": [
