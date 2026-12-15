@@ -183,4 +183,5 @@ USER root
 RUN --mount=from=pg_duckdb_pkg,source=/,target=/pg-duckdb-pkg \
     dpkg -i /pg-duckdb-pkg/pg-duckdb.deb
 COPY --from=duckdb_extensions / /usr/local/lib/duckdb/extensions/
+ENV motherduck_ext_version=v1.4.3-2026-01-251
 USER 26
