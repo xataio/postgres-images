@@ -15,6 +15,26 @@ The repository is open source and the images are public, but we only offer suppo
 The `postgres` variant uses neutral library and role names. The `minimal`
 base option selects a CloudNativePG base image for a build.
 
+## Test a local image
+
+Use Bash, Docker and jq. The tests start a server without network access,
+run the extension checks and restore a local pgBackRest backup.
+
+```sh
+test/run.sh localhost/cnpg-postgres-plus:18.7-test 18
+test/run.sh localhost/postgres:18.7-test 18 pgprivs
+test/run.sh localhost/xata-analytics:18.7-test 18 xatautils docker/analytics
+```
+
+With kind and kubectl, check replication, switchover and replacement of a
+published image. Use a separate candidate tag for the same minor. The test
+creates a disposable cluster with its own kubeconfig.
+
+```sh
+test/cnpg-smoke.sh --old ghcr.io/xataio/postgres-images/cnpg-postgres-plus:18.7 \
+  localhost/cnpg-postgres-plus:18.7-test 18
+```
+
 ## Prerequisites:
 
 ```brew install coreutils```
