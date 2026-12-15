@@ -1,6 +1,8 @@
 name: Build target
 
-# Builds and tests one bake target for one platform.
+# Builds, tests and, with release, pushes one bake target for one platform.
+# build.yml calls it with packages: read for pull requests and other refs, and
+# with packages: write only for main.
 on:
   workflow_call:
     inputs:
@@ -14,6 +16,10 @@ on:
       pg_version:
         type: string
         default: ''
+      release:
+        description: Write the cache and push the image by digest
+        type: boolean
+        required: true
     secrets:
       CLICKHOUSE_GHA_PRIVATE_KEY:
         required: true
@@ -21,6 +27,7 @@ on:
 
 env:
   REGISTRY: ghcr.io/xataio/postgres-images
+  CACHE: ghcr.io/xataio/postgres-images/cache
 
 jobs:
   build:
@@ -66,6 +73,29 @@ jobs:
           repositories: pgprivs
           permission-contents: read
 
+
+      # Only release runs, which run only on main, write the cache.
+      - id: cache
+        env:
+          WRITE: ${{ inputs.release }}
+        run: |
+          {
+            echo "from<<EOF"
+            # On a fresh runner, skip cache imports for the weekly OS refresh.
+            if [ "$GITHUB_EVENT_NAME" != schedule ]; then
+              echo "*.cache-from=type=registry,ref=${CACHE}:${TARGET}-${ARCH}"
+              if [ "$IMAGE" != cnpg-postgres-plus ]; then
+                echo "*.cache-from+=type=registry,ref=${CACHE}:cnpg-postgres-plus-${MAJOR}-${ARCH}"
+              fi
+            fi
+            echo "EOF"
+            echo "to<<EOF"
+            if [ "$WRITE" = true ]; then
+              echo "*.cache-to=type=registry,ref=${CACHE}:${TARGET}-${ARCH},mode=max,image-manifest=true,oci-mediatypes=true,ignore-error=true"
+            fi
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
       - name: Build
         uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
         env:
@@ -77,6 +107,7 @@ jobs:
           targets: ${{ env.TARGET }}
           set: |
             *.platform=${{ env.PLATFORM }}
+            ${{ steps.cache.outputs.from }}
             *.tags=${{ env.LOCAL_IMAGE }}
             *.output=type=docker
 
@@ -100,7 +131,44 @@ jobs:
           OLD_IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE }}:${{ env.VERSION }}
         run: |
           args=()
-          if docker buildx imagetools inspect "$OLD_IMAGE" >/dev/null 2>&1; then
+          if docker buildx imagetools inspect "$OLD_IMAGE" >/dev/null 2>inspect.err; then
             args=(--old "$OLD_IMAGE")
+          elif ! grep -Fq "$OLD_IMAGE: not found" inspect.err; then
+            cat inspect.err >&2
+            exit 1
           fi
           test/cnpg-smoke.sh "${args[@]}" "$LOCAL_IMAGE" "$MAJOR" "$SECURITY_LIB" "$MANIFEST_DIR"
+
+      - id: push
+        name: Push by digest
+        if: inputs.release
+        uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
+        env:
+          GITHUB_TOKEN: ${{ steps.packages.outputs.token }}
+        with:
+          source: .
+          files: docker-bake.hcl
+          targets: ${{ env.TARGET }}
+          provenance: mode=max
+          sbom: true
+          set: |
+            *.platform=${{ env.PLATFORM }}
+            ${{ steps.cache.outputs.to }}
+            *.tags=
+            *.output=type=image,name=${{ env.REGISTRY }}/${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
+
+      - if: inputs.release
+        env:
+          METADATA: ${{ steps.push.outputs.metadata }}
+        run: |
+          mkdir -p digest
+          digest="$(jq -r --arg t "$TARGET" '.[$t]["containerimage.digest"]' <<<"$METADATA")"
+          scripts/record-digest.sh "$LOCAL_IMAGE" "${REGISTRY}/${IMAGE}" "$digest" "$PLATFORM" "digest/${ARCH}.json"
+
+      - if: inputs.release
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: digest-${{ env.TARGET }}-${{ env.ARCH }}
+          path: digest/
+          retention-days: 1
+          if-no-files-found: error

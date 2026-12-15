@@ -35,10 +35,10 @@ jobs:
           fi
           docker buildx imagetools inspect "${tag}"
           ref="${tag}@$(docker buildx imagetools inspect "${tag}" --format '{{.Manifest.Digest}}')"
-          if grep -qF "${ref}" Makefile && grep -qF "${ref}" docker/analytics/Dockerfile; then
-            next="On \`${GITHUB_REF_NAME}\`, the Makefile and docker/analytics/Dockerfile already use this reference."
+          if grep -qF "${ref}" docker-bake.hcl; then
+            next="On \`${GITHUB_REF_NAME}\`, docker-bake.hcl already uses this reference."
           else
-            next="Set \`DUCKDB_EXTENSIONS\` in the Makefile and in docker/analytics/Dockerfile to this reference."
+            next="Set \`DUCKDB_EXTENSIONS\` in docker-bake.hcl to this reference."
           fi
           {
             echo "\`${tag}\` ${status}. ${next}"
