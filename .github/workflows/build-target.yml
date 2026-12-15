@@ -1,0 +1,106 @@
+name: Build target
+
+# Builds and tests one bake target for one platform.
+on:
+  workflow_call:
+    inputs:
+      entry:
+        description: One entry of the build matrix of scripts/ci-matrix.sh, as JSON
+        type: string
+        required: true
+      created:
+        type: string
+        required: true
+      pg_version:
+        type: string
+        default: ''
+    secrets:
+      CLICKHOUSE_GHA_PRIVATE_KEY:
+        required: true
+
+
+env:
+  REGISTRY: ghcr.io/xataio/postgres-images
+
+jobs:
+  build:
+    name: ${{ fromJSON(inputs.entry).target }} ${{ fromJSON(inputs.entry).arch }}
+    runs-on: ${{ fromJSON(inputs.entry).runner }}
+    timeout-minutes: 240
+    env:
+      TARGET: ${{ fromJSON(inputs.entry).target }}
+      IMAGE: ${{ fromJSON(inputs.entry).image }}
+      MAJOR: ${{ fromJSON(inputs.entry).major }}
+      VERSION: ${{ fromJSON(inputs.entry).version }}
+      ARCH: ${{ fromJSON(inputs.entry).arch }}
+      PLATFORM: ${{ fromJSON(inputs.entry).platform }}
+      SECURITY_LIB: ${{ fromJSON(inputs.entry).security_lib }}
+      MANIFEST_DIR: ${{ fromJSON(inputs.entry).manifest_dir }}
+      BUILD_ID: ${{ github.run_id }}
+      REVISION: ${{ github.sha }}
+      CREATED: ${{ inputs.created }}
+      PG_VERSION_OVERRIDE: ${{ inputs.pg_version }}
+      LOCAL_IMAGE: localhost/postgres-images/${{ fromJSON(inputs.entry).image }}:${{ fromJSON(inputs.entry).version }}-${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          # renovate: datasource=github-releases depName=docker/buildx
+          version: v0.38.2
+
+      - uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: actions/create-github-app-token@v3
+        id: packages
+        with:
+          app-id: ${{ vars.CLICKHOUSE_GHA_APP_ID }}
+          private-key: ${{ secrets.CLICKHOUSE_GHA_PRIVATE_KEY }}
+          owner: ClickHouse
+          repositories: pgprivs
+          permission-contents: read
+
+      - name: Build
+        uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
+        env:
+          GITHUB_TOKEN: ${{ steps.packages.outputs.token }}
+          BUILDX_NO_DEFAULT_ATTESTATIONS: '1'
+        with:
+          source: .
+          files: docker-bake.hcl
+          targets: ${{ env.TARGET }}
+          set: |
+            *.platform=${{ env.PLATFORM }}
+            *.tags=${{ env.LOCAL_IMAGE }}
+            *.output=type=docker
+
+      - name: Test
+        run: test/run.sh "$LOCAL_IMAGE" "$MAJOR" "$SECURITY_LIB" "$MANIFEST_DIR"
+
+      - if: fromJSON(inputs.entry).smoke
+        uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
+        with:
+          install_only: true
+          # renovate: datasource=github-releases depName=kubernetes-sigs/kind
+          version: v0.33.0
+          # renovate: datasource=github-releases depName=kubernetes/kubernetes
+          kubectl_version: v1.37.1
+
+      # When the version is published, the test also starts a cluster on the
+      # published image and changes it to this build.
+      - name: CloudNativePG smoke test
+        if: fromJSON(inputs.entry).smoke
+        env:
+          OLD_IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE }}:${{ env.VERSION }}
+        run: |
+          args=()
+          if docker buildx imagetools inspect "$OLD_IMAGE" >/dev/null 2>&1; then
+            args=(--old "$OLD_IMAGE")
+          fi
+          test/cnpg-smoke.sh "${args[@]}" "$LOCAL_IMAGE" "$MAJOR" "$SECURITY_LIB"
