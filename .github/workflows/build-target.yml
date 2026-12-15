@@ -1,8 +1,6 @@
 name: Build target
 
-# Builds, tests and, with release, pushes one bake target for one platform.
-# build.yml calls it with packages: read for pull requests and other refs, and
-# with packages: write only for main.
+# Benchmark only. The cold run seeds an isolated registry cache.
 on:
   workflow_call:
     inputs:
@@ -10,15 +8,8 @@ on:
         description: One entry of the build matrix of scripts/ci-matrix.sh, as JSON
         type: string
         required: true
-      created:
+      scenario:
         type: string
-        required: true
-      pg_version:
-        type: string
-        default: ''
-      release:
-        description: Write the cache and push the image by digest
-        type: boolean
         required: true
     secrets:
       CLICKHOUSE_GHA_PRIVATE_KEY:
@@ -27,11 +18,11 @@ on:
 
 env:
   REGISTRY: ghcr.io/xataio/postgres-images
-  CACHE: ghcr.io/xataio/postgres-images/cache
+  CACHE: ghcr.io/xataio/postgres-images/bake-benchmark-cache
 
 jobs:
   build:
-    name: ${{ fromJSON(inputs.entry).target }} ${{ fromJSON(inputs.entry).arch }}
+    name: ${{ inputs.scenario }} ${{ fromJSON(inputs.entry).target }} ${{ fromJSON(inputs.entry).arch }}
     runs-on: ${{ fromJSON(inputs.entry).runner }}
     timeout-minutes: 240
     env:
@@ -43,10 +34,9 @@ jobs:
       PLATFORM: ${{ fromJSON(inputs.entry).platform }}
       SECURITY_LIB: ${{ fromJSON(inputs.entry).security_lib }}
       MANIFEST_DIR: ${{ fromJSON(inputs.entry).manifest_dir }}
-      BUILD_ID: ${{ github.run_id }}
+      BUILD_ID: ${{ github.run_id }}-${{ inputs.scenario }}
       REVISION: ${{ github.sha }}
-      CREATED: ${{ inputs.created }}
-      PG_VERSION_OVERRIDE: ${{ inputs.pg_version }}
+      SCENARIO: ${{ inputs.scenario }}
       LOCAL_IMAGE: localhost/postgres-images/${{ fromJSON(inputs.entry).image }}:${{ fromJSON(inputs.entry).version }}-${{ github.run_id }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -74,24 +64,26 @@ jobs:
           permission-contents: read
 
 
-      # Only release runs, which run only on main, write the cache.
+      # Use another PGDG revision of the same SQL extension version.
+      - name: Change the PG 18 pgvector package revision
+        if: inputs.scenario == 'incremental' && env.MAJOR == '18' && env.IMAGE != 'xata-analytics'
+        run: |
+          file=docker/custom-postgres/extensions.18.json
+          jq -e '(.extensions[] | select(.name == "vector") | .package_version) = "0.8.7-1.pgdg12+2"' "$file" > updated.json
+          mv updated.json "$file"
+          git diff --exit-code --quiet "$file" && exit 1
+          git diff -- "$file"
+
       - id: cache
-        env:
-          WRITE: ${{ inputs.release }}
         run: |
           {
             echo "from<<EOF"
-            # On a fresh runner, skip cache imports for the weekly OS refresh.
-            if [ "$GITHUB_EVENT_NAME" != schedule ]; then
-              echo "*.cache-from=type=registry,ref=${CACHE}:${TARGET}-${ARCH}"
+            if [ "$SCENARIO" = warm ] || [ "$SCENARIO" = incremental ]; then
+              CACHE="${CACHE}:${GITHUB_RUN_ID}"
+              echo "*.cache-from=type=registry,ref=${CACHE}-${TARGET}-${ARCH}"
               if [ "$IMAGE" != cnpg-postgres-plus ]; then
-                echo "*.cache-from+=type=registry,ref=${CACHE}:cnpg-postgres-plus-${MAJOR}-${ARCH}"
+                echo "*.cache-from+=type=registry,ref=${CACHE}-cnpg-postgres-plus-${MAJOR}-${ARCH}"
               fi
-            fi
-            echo "EOF"
-            echo "to<<EOF"
-            if [ "$WRITE" = true ]; then
-              echo "*.cache-to=type=registry,ref=${CACHE}:${TARGET}-${ARCH},mode=max,image-manifest=true,oci-mediatypes=true,ignore-error=true"
             fi
             echo "EOF"
           } >> "$GITHUB_OUTPUT"
@@ -139,36 +131,11 @@ jobs:
           fi
           test/cnpg-smoke.sh "${args[@]}" "$LOCAL_IMAGE" "$MAJOR" "$SECURITY_LIB"
 
-      - id: push
-        name: Push by digest
-        if: inputs.release
-        uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
+      - name: Seed benchmark cache
+        if: inputs.scenario == 'cold'
         env:
           GITHUB_TOKEN: ${{ steps.packages.outputs.token }}
-        with:
-          source: .
-          files: docker-bake.hcl
-          targets: ${{ env.TARGET }}
-          provenance: mode=max
-          sbom: true
-          set: |
-            *.platform=${{ env.PLATFORM }}
-            ${{ steps.cache.outputs.to }}
-            *.tags=
-            *.output=type=image,name=${{ env.REGISTRY }}/${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
-
-      - if: inputs.release
-        env:
-          METADATA: ${{ steps.push.outputs.metadata }}
         run: |
-          mkdir -p digest
-          digest="$(jq -r --arg t "$TARGET" '.[$t]["containerimage.digest"]' <<<"$METADATA")"
-          scripts/record-digest.sh "$LOCAL_IMAGE" "${REGISTRY}/${IMAGE}" "$digest" "$PLATFORM" "digest/${ARCH}.json"
-
-      - if: inputs.release
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: digest-${{ env.TARGET }}-${{ env.ARCH }}
-          path: digest/
-          retention-days: 1
-          if-no-files-found: error
+          docker buildx bake "$TARGET" --set "*.platform=$PLATFORM" \
+            --set '*.output=type=cacheonly' \
+            --set "*.cache-to=type=registry,ref=${CACHE}:${GITHUB_RUN_ID}-${TARGET}-${ARCH},mode=max,image-manifest=true,oci-mediatypes=true"
