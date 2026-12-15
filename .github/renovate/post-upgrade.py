@@ -4,7 +4,7 @@
 Each entry in docker/*/extensions.<major>.json has two versions:
 
   package_version  the apt pin that Renovate bumps
-  version          the SQL extension version that `make test` compares with
+  version          the SQL extension version that test/run.sh compares with
                    default_version from pg_available_extensions
 
 The second cannot be derived from the first. After a bump, this script reads
@@ -19,12 +19,9 @@ state. With --all it checks every pinned entry. Add --dry-run to avoid writing.
 
 It also checks that each changed pin is in the PGDG index for amd64 and arm64.
 Percona packages (pg_stat_monitor) are checked in the Percona index for the
-same PG major.
-CI builds both, and Renovate looks at amd64 only. The same check covers the
-pgBackRest and PostGIS CLI pins in docker/*/Dockerfile, which have no `version`
-field. The pgBackRest suffix uses ${VERSION_ID}, so that pin is checked on
-bookworm and trixie. The PostGIS CLI is PG 17 only, so it is checked on
-bookworm.
+same PG major. CI builds both, and Renovate looks at amd64 only. The same check
+covers the apt pins in docker-bake.hcl (postgresql-<major>, pgBackRest and the
+PostGIS CLI), which have no `version` field.
 
 The script uses only the standard library, plus `zstd` for .deb files that use
 it. It edits the files in place, so the formatting does not change.
@@ -52,8 +49,7 @@ PGDG = "https://apt.postgresql.org/pub/repos/apt"
 PERCONA = "https://repo.percona.com/ppg-{major}/apt"
 ARCHES = ("amd64", "arm64")
 # PGDG appends the Debian major to the package version: pgdg12 on bookworm,
-# pgdg13 on trixie. Reading the suite from the pin avoids duplicating the
-# PG-major to suite mapping that lives in the Makefile.
+# pgdg13 on trixie.
 SUITES = {"pgdg12": "bookworm-pgdg", "pgdg13": "trixie-pgdg"}
 
 _indexes = {}
@@ -161,45 +157,42 @@ def entry_spans(text):
             depth -= 1
 
 
-# Pins in the Dockerfiles: (regex for the value, package, suites to check).
-# The suffix variables stand for the suffixes that the Makefile and the base
-# image set.
-DOCKERFILE_PINS = [
-    (re.compile(r'"pgbackrest=([^"]+)"'), "pgbackrest",
-     {"${VERSION_ID}": {"bookworm-pgdg": "12", "trixie-pgdg": "13"}}),
-    (re.compile(r"POSTGIS_PKG_VERSION=(\S+)"), "postgis",
-     {"${PGDG_SUFFIX}": {"bookworm-pgdg": "pgdg12+1"}}),
+BAKE = "docker-bake.hcl"
+BAKE_PINS = [
+    (re.compile(r'^\s*"(\d+)"\s*=\s*"(\d+\.\d+-[^"]+)"', re.M), "postgresql-{}"),
+    (re.compile(r'^pgbackrestVersion\s*=\s*"()([^"]+)"', re.M), "pgbackrest"),
+    (re.compile(r'^postgisCliVersion\s*=\s*"()([^"]+)"', re.M), "postgis"),
 ]
 
 
-def dockerfile_pins(text):
-    """Yield (package, suite, full version) for each pin in a Dockerfile."""
-    for regex, pkg, variables in DOCKERFILE_PINS:
+def bake_pins(text):
+    """Yield (package, version) for each apt pin in docker-bake.hcl."""
+    for regex, pkg in BAKE_PINS:
         for m in regex.finditer(text):
-            value = m.group(1)
-            if not any(v in value for v in variables):
-                suite = SUITES.get(re.search(r"(pgdg\d+)\+", value).group(1))
-                yield pkg, suite, value
-                continue
-            for var, per_suite in variables.items():
-                for suite, replacement in per_suite.items():
-                    yield pkg, suite, value.replace(var, replacement)
+            yield pkg.format(m.group(1)), m.group(2)
 
 
-def check_dockerfiles(paths, ref, check_all):
+def check_bake(ref, check_all):
     failures = 0
-    for path in paths:
-        with open(path, encoding="utf-8") as f:
-            now = set(dockerfile_pins(f.read()))
-        base = subprocess.run(["git", "show", f"{ref}:{path}"], capture_output=True, text=True)
-        before = set() if check_all or base.returncode != 0 else set(dockerfile_pins(base.stdout))
-        for pkg, suite, pin in sorted(now - before):
-            missing = [a for a in ARCHES if (pkg, pin) not in package_index(PGDG, suite, a)]
-            if missing:
-                print(f"FAIL {path}: {pkg}={pin} is not in {suite} for {', '.join(missing)}")
-                failures += 1
-            else:
-                print(f"ok   {path}: {pkg}={pin} is in {suite}")
+    with open(BAKE, encoding="utf-8") as f:
+        now = set(bake_pins(f.read()))
+    if not now:
+        print(f"FAIL {BAKE}: no apt pins found")
+        return 1
+    base = subprocess.run(["git", "show", f"{ref}:{BAKE}"], capture_output=True, text=True)
+    before = set() if check_all or base.returncode != 0 else set(bake_pins(base.stdout))
+    for pkg, pin in sorted(now - before):
+        repo, suite = repo_for(pkg, pin) or (None, None)
+        if not suite:
+            print(f"FAIL {BAKE}: {pkg}: cannot tell the suite from {pin}")
+            failures += 1
+            continue
+        missing = [a for a in ARCHES if (pkg, pin) not in package_index(repo, suite, a)]
+        if missing:
+            print(f"FAIL {BAKE}: {pkg}={pin} is not in {suite} for {', '.join(missing)}")
+            failures += 1
+        else:
+            print(f"ok   {BAKE}: {pkg}={pin} is in {suite}")
     return failures
 
 
@@ -289,7 +282,7 @@ def main():
                 f.write(text)
 
     if not args.files:
-        failures += check_dockerfiles(sorted(glob.glob("docker/*/Dockerfile")), args.base_ref, args.all)
+        failures += check_bake(args.base_ref, args.all)
 
     return 1 if failures else 0
 

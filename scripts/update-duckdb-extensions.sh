@@ -32,12 +32,12 @@ for platform in ${platforms}; do
 done
 (cd "${tmp}" && shasum -a 256 "${version}"/*/*.duckdb_extension) > "${sums}"
 
-perl -pi -e "s/^ENV motherduck_ext_version=.*/ENV motherduck_ext_version=${md_build}/" docker/analytics/Dockerfile
+perl -pi -e "s/^ENV motherduck_ext_version=.*/ENV motherduck_ext_version=${md_build}/" Dockerfile
 
 # The image tag is derived from SHA256SUMS. A new tag drops the old digest,
 # which belongs to the old image.
 tag=$(git hash-object "${sums}" | cut -c1-12)
-perl -pi -e "s{(duckdb-extensions:)(?!${tag})[0-9a-f]{12}(\@sha256:[0-9a-f]{64})?}{\${1}${tag}}" Makefile docker/analytics/Dockerfile
+perl -pi -e "s{(duckdb-extensions:)(?!${tag})[0-9a-f]{12}(\@sha256:[0-9a-f]{64})?}{\${1}${tag}}" docker-bake.hcl
 
-git diff --stat -- "${sums}" Makefile docker/analytics/Dockerfile
+git diff --stat -- "${sums}" Dockerfile docker-bake.hcl
 echo "duckdb-extensions tag: ${tag}"

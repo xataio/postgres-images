@@ -1,7 +1,11 @@
-name: Test Bake images
+name: Build
 
 on:
   pull_request:
+    branches: [main]
+  schedule:
+    - cron: '0 2 * * 3'
+  push:
     branches: [main]
   workflow_dispatch:
     inputs:
@@ -21,9 +25,11 @@ on:
 
 permissions: {}
 
-# Cancel the older comparison when the pull request changes.
+# A new push to a pull request cancels its older run. Other runs never cancel
+# each other: each has its own group. The publish job serialises the tag
+# changes of each image version.
 concurrency:
-  group: ${{ github.event_name == 'pull_request' && format('test-bake-pr-{0}', github.ref) || format('build-run-{0}', github.run_id) }}
+  group: ${{ github.event_name == 'pull_request' && format('build-pr-{0}', github.ref) || format('build-run-{0}', github.run_id) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -33,7 +39,14 @@ jobs:
       contents: read
     outputs:
       build: ${{ steps.matrix.outputs.build }}
+      publish: ${{ steps.matrix.outputs.publish }}
       created: ${{ steps.matrix.outputs.created }}
+      # Only main pushes, tags and syncs. A manual run on another ref
+      # builds and tests only.
+      release: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+      # A build of an old minor sends no version data: sync-versions.yml
+      # makes each new version the latest of its major.
+      sync: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && !inputs.pg_version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -50,6 +63,7 @@ jobs:
   build:
     name: build ${{ matrix.target }} ${{ matrix.arch }}
     needs: prepare
+    if: needs.prepare.outputs.release != 'true'
     permissions:
       contents: read
       packages: read
@@ -61,5 +75,171 @@ jobs:
       entry: ${{ toJSON(matrix) }}
       created: ${{ needs.prepare.outputs.created }}
       pg_version: ${{ inputs.pg_version }}
+      release: false
     secrets:
       CLICKHOUSE_GHA_PRIVATE_KEY: ${{ secrets.CLICKHOUSE_GHA_PRIVATE_KEY }}
+
+  # Runs on main only. Writes the cache and pushes the tested image by digest.
+  release-build:
+    name: release-build ${{ matrix.target }} ${{ matrix.arch }}
+    needs: prepare
+    if: needs.prepare.outputs.release == 'true'
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.prepare.outputs.build) }}
+    uses: ./.github/workflows/build-target.yml
+    with:
+      entry: ${{ toJSON(matrix) }}
+      created: ${{ needs.prepare.outputs.created }}
+      pg_version: ${{ inputs.pg_version }}
+      release: true
+    secrets:
+      CLICKHOUSE_GHA_PRIVATE_KEY: ${{ secrets.CLICKHOUSE_GHA_PRIVATE_KEY }}
+
+  publish:
+    name: publish ${{ matrix.target }}
+    needs: [prepare, release-build]
+    if: needs.prepare.outputs.release == 'true'
+    runs-on: ubuntu-24.04
+    # One publish of an image version at a time. GitHub keeps one pending job
+    # per group and cancels an older pending one. The gate then fails, and a
+    # re-run of that job is safe: publish-index.sh never moves VERSION or
+    # latest back to an older commit.
+    concurrency:
+      group: publish-${{ matrix.image }}-${{ matrix.version }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.prepare.outputs.publish) }}
+    env:
+      REPO: ghcr.io/xataio/postgres-images/${{ matrix.image }}
+    steps:
+      # publish-index.sh --revision compares commits.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: digest-${{ matrix.target }}-*
+          path: digest
+          merge-multiple: true
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          # renovate: datasource=github-releases depName=docker/buildx
+          version: v0.38.2
+
+      - uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Old tags: <sha>-pg<major>, and <sha> for 17. An old minor gets
+      # <sha>-pg<version>, so it does not replace the tag of the pinned build.
+      - id: index
+        env:
+          MAJOR: ${{ matrix.major }}
+          VERSION: ${{ matrix.version }}
+          TITLE: ${{ matrix.image }}
+          DESCRIPTION: ${{ matrix.description }}
+          CREATED: ${{ needs.prepare.outputs.created }}
+          OVERRIDE: ${{ inputs.pg_version }}
+        run: |
+          args=(
+            --annotation "org.opencontainers.image.title=${TITLE}"
+            --annotation "org.opencontainers.image.description=${DESCRIPTION}"
+            --annotation "org.opencontainers.image.version=${VERSION}"
+            --annotation "org.opencontainers.image.created=${CREATED}"
+            --annotation "org.opencontainers.image.source=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}"
+            --annotation "org.opencontainers.image.licenses=PostgreSQL"
+          )
+          if [ -n "$OVERRIDE" ]; then
+            args+=(--sha-tag "${GITHUB_SHA}-pg${VERSION}")
+          else
+            args+=(--sha-tag "${GITHUB_SHA}-pg${MAJOR}")
+            [ "$MAJOR" != 17 ] || args+=(--sha-tag "${GITHUB_SHA}")
+          fi
+          args+=(--release --revision "$GITHUB_SHA")
+          [ -n "$OVERRIDE" ] || [ "$MAJOR" != 17 ] || args+=(--latest)
+          scripts/publish-index.sh "${args[@]}" "$REPO" "$VERSION" digest >> "$GITHUB_OUTPUT"
+
+      - if: steps.index.outputs.pinned != ''
+        env:
+          IMAGE: ${{ matrix.image }}
+          VERSION: ${{ matrix.version }}
+          PINNED: ${{ steps.index.outputs.pinned }}
+        run: |
+          mkdir -p version
+          echo "${IMAGE} ${VERSION}=${PINNED}" > "version/${{ matrix.target }}.txt"
+
+      - if: steps.index.outputs.pinned != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: version-${{ matrix.target }}
+          path: version/
+          retention-days: 1
+
+  # Sends image-key:version=pinned,...|image-key:... to sync-versions.yml.
+  trigger-sync:
+    needs: [prepare, publish]
+    if: needs.prepare.outputs.sync == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: version-*
+          path: version
+          merge-multiple: true
+
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          shopt -s nullglob
+          files=(version/*.txt)
+          if [ "${#files[@]}" = 0 ]; then
+            echo "No version data"
+            exit 0
+          fi
+          data="$(sort -V "${files[@]}" | awk '
+            { v[$1] = (v[$1] == "" ? "" : v[$1] ",") $2; if (!($1 in seen)) { seen[$1] = 1; keys[++n] = $1 } }
+            END { for (i = 1; i <= n; i++) printf "%s%s:%s", (i > 1 ? "|" : ""), keys[i], v[keys[i]] }')"
+          echo "version_data=${data}"
+          gh workflow run sync-versions.yml --repo "$GITHUB_REPOSITORY" --ref main -f version_data="$data"
+
+  # The required status check.
+  build-test-publish:
+    name: build-test-publish
+    needs: [prepare, build, release-build, publish, trigger-sync]
+    if: always()
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      - env:
+          PREPARE: ${{ needs.prepare.result }}
+          BUILD: ${{ needs.prepare.outputs.release == 'true' && needs.release-build.result || needs.build.result }}
+          PUBLISH: ${{ needs.publish.result }}
+          SYNC: ${{ needs.trigger-sync.result }}
+          RELEASE: ${{ needs.prepare.outputs.release }}
+          SYNC_WANTED: ${{ needs.prepare.outputs.sync }}
+        run: |
+          echo "prepare=${PREPARE} build=${BUILD} publish=${PUBLISH} trigger-sync=${SYNC}"
+          [ "$PREPARE" = success ] || { echo "prepare failed"; exit 1; }
+          [ "$BUILD" = success ] || { echo "build failed"; exit 1; }
+          if [ "$RELEASE" = true ] && [ "$PUBLISH" = cancelled ]; then
+            echo "publish cancelled: a newer run of the same image version waited for it. Re-run the failed jobs to add the commit tags."
+            exit 1
+          fi
+          if [ "$RELEASE" = true ] && [ "$PUBLISH" != success ]; then echo "publish failed"; exit 1; fi
+          if [ "$SYNC_WANTED" = true ] && [ "$SYNC" != success ]; then echo "trigger-sync failed"; exit 1; fi
+          echo "ok"
