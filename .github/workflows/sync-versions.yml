@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version_data:
-        description: 'Version data in format: image-key:version1=tag1,version2=tag2|image-key:version1=tag1 (e.g., cnpg-postgres-plus:17.7=17.7-20261001T020304Z,18.1=18.1-20261001T020304Z|experimental:17.7=17.7-20261001T020311Z). Each version is paired with the timestamp-suffixed registry tag this build pushed it under.'
+        description: 'Version data in format: image-key:version1=tag1,version2=tag2|image-key:version1=tag1 (e.g., cnpg-postgres-plus:17.7=17.7-20261001T020304Z,18.1=18.1-20261001T020304Z|xata-analytics:17.7=17.7-20261001T020311Z). Each version is paired with the timestamp-suffixed registry tag this build pushed it under.'
         required: false
         type: string
 
@@ -57,7 +57,6 @@ jobs:
           # Map image keys to their source index in versions.yaml
           declare -A SOURCE_INDEX=(
             ["cnpg-postgres-plus"]=0
-            ["experimental"]=1
             ["xata-analytics"]=2
           )
 

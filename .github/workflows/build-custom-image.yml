@@ -20,15 +20,13 @@ on:
         required: false
         type: string
       target_folder:
-        description: 'Target Docker folder (optional - builds all if empty)'
+        description: 'Target Docker folder'
         required: false
         type: choice
         options:
-          - ''
+          - 'all'
           - 'docker/custom-postgres'
-          - 'docker/experimental'
           - 'docker/analytics'
-          - 'docker/minimal'
       only_version:
         description: 'Limit build to a single PG version (optional)'
         required: false
@@ -57,14 +55,12 @@ jobs:
         run: |
           # Define folder configurations
           declare -A folders=(
-            ["docker/custom-postgres"]='{"pg_versions":[17,18,19,14,15,16],"image_name":"xataio/postgres-images/cnpg-postgres-plus","description":"CNPG PostgreSQL with additional extensions"}'
-            ["docker/experimental"]='{"pg_versions":[17,18,19,16],"image_name":"xataio/postgres-images/experimental","description":"My custom PostgreSQL experimental"}'
+            ["docker/custom-postgres"]='{"pg_versions":[17,18,19,16],"image_name":"xataio/postgres-images/cnpg-postgres-plus","description":"CNPG PostgreSQL with additional extensions"}'
             ["docker/analytics"]='{"pg_versions":[17,18],"image_name":"xataio/postgres-images/xata-analytics","description":"CNPG PostgreSQL plus with added pg_duckdb"}'
-            ["docker/minimal"]='{"pg_versions":[17,19],"image_name":"xataio/postgres-images/minimal","description":"Minimal PostgreSQL 17 with xatautils and pgbackrest"}'
           )
           
           if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-            if [[ -n "${INPUT_TARGET_FOLDER}" ]]; then
+            if [[ -n "${INPUT_TARGET_FOLDER}" && "${INPUT_TARGET_FOLDER}" != all ]]; then
               # Manual trigger with specific folder
               folder="${INPUT_TARGET_FOLDER}"
               config="${folders[$folder]}"
@@ -87,11 +83,9 @@ jobs:
               major_version="${input_version%%.*}"
               matrix=$(jq \
                 --arg major "$major_version" '
-                  .include |= map(
-                    . as $item
-                    | if $major == "" then $item
-                      else ($item.config.pg_versions = [($major|tonumber)]) end
-                  )
+                  ($major | tonumber) as $pg
+                  | .include |= map(select(.config.pg_versions | index($pg)) | .config.pg_versions = [$pg])
+                  | if .include == [] then error("No target supports PG \($pg)") else . end
                 ' <<<"$matrix")
             fi
 
@@ -282,18 +276,6 @@ jobs:
 
             # Set version-specific variables
           case "$pg_major" in
-          14)
-            base_minimal="ghcr.io/cloudnative-pg/postgresql:14-minimal-bookworm"
-            base_standard="ghcr.io/cloudnative-pg/postgresql:14-standard-bookworm"
-            default_base="$base_minimal"
-            sha_suffix="-pg14-${ARCH}"
-            ;;
-          15)
-            base_minimal="ghcr.io/cloudnative-pg/postgresql:15-minimal-bookworm"
-            base_standard="ghcr.io/cloudnative-pg/postgresql:15-standard-bookworm"
-            default_base="$base_minimal"
-            sha_suffix="-pg15-${ARCH}"
-            ;;
           16)
             base_minimal="ghcr.io/cloudnative-pg/postgresql:16-minimal-bookworm"
             base_standard="ghcr.io/cloudnative-pg/postgresql:16-standard-bookworm"
@@ -533,18 +515,6 @@ jobs:
 
             # Set version-specific variables
             case "$pg_major" in
-            14)
-              base_minimal="ghcr.io/cloudnative-pg/postgresql:14-minimal-bookworm"
-              base_standard="ghcr.io/cloudnative-pg/postgresql:14-standard-bookworm"
-              default_base="$base_minimal"
-              sha_suffix="-pg14-${ARCH}"
-              ;;
-            15)
-              base_minimal="ghcr.io/cloudnative-pg/postgresql:15-minimal-bookworm"
-              base_standard="ghcr.io/cloudnative-pg/postgresql:15-standard-bookworm"
-              default_base="$base_minimal"
-              sha_suffix="-pg15-${ARCH}"
-              ;;
             16)
               base_minimal="ghcr.io/cloudnative-pg/postgresql:16-minimal-bookworm"
               base_standard="ghcr.io/cloudnative-pg/postgresql:16-standard-bookworm"
@@ -720,18 +690,6 @@ jobs:
             # SUITE must be set in EVERY arm: this case runs inside a loop over
             # pg_major, so a value left from an earlier iteration would leak.
             case "$pg_major" in
-              14)
-                AMD_TAG="${SHA}-pg14-amd64"
-                ARM_TAG="${SHA}-pg14-arm64"
-                FINAL_SHA_TAG="${SHA}-pg14"
-                SUITE="bookworm"
-                ;;
-              15)
-                AMD_TAG="${SHA}-pg15-amd64"
-                ARM_TAG="${SHA}-pg15-arm64"
-                FINAL_SHA_TAG="${SHA}-pg15"
-                SUITE="bookworm"
-                ;;
               16)
                 AMD_TAG="${SHA}-pg16-amd64"
                 ARM_TAG="${SHA}-pg16-arm64"

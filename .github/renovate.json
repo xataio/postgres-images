@@ -72,30 +72,6 @@
       ]
     },
     {
-      "description": "pg_stat_monitor for PG 14 comes from the Percona repo, not PGDG. All its pins are bookworm builds.",
-      "matchDatasources": [
-        "deb"
-      ],
-      "matchPackageNames": [
-        "percona-pg-stat-monitor14"
-      ],
-      "registryUrls": [
-        "https://repo.percona.com/ppg-14/apt?suite=bookworm&components=main&binaryArch=amd64"
-      ]
-    },
-    {
-      "description": "pg_stat_monitor for PG 15 comes from the Percona repo, not PGDG. All its pins are bookworm builds.",
-      "matchDatasources": [
-        "deb"
-      ],
-      "matchPackageNames": [
-        "percona-pg-stat-monitor15"
-      ],
-      "registryUrls": [
-        "https://repo.percona.com/ppg-15/apt?suite=bookworm&components=main&binaryArch=amd64"
-      ]
-    },
-    {
       "description": "pg_stat_monitor for PG 16 comes from the Percona repo, not PGDG. All its pins are bookworm builds.",
       "matchDatasources": [
         "deb"
