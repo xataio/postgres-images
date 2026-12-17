@@ -98,8 +98,8 @@ if [ "$RELEASE" = 1 ]; then
   current="$(inspect_raw "${REPO}:${VERSION}")"
   old_revision="$(jq -r '.annotations["org.opencontainers.image.revision"] // empty' <<<"${current:-null}")"
   if [ -n "$REVISION" ] && [ -n "$old_revision" ] && ! git cat-file -e "${old_revision}^{commit}" 2>/dev/null; then
-    log "${REPO}:${VERSION} is from ${old_revision}, which is not in this history"
-    old_revision=""
+    log "Cannot verify revision ${old_revision} of ${REPO}:${VERSION}. Refusing to move release tags."
+    exit 1
   fi
   if [ -n "$REVISION" ] && [ -n "$old_revision" ] && is_later "$old_revision" "$REVISION"; then
     log "older: ${REPO}:${VERSION} is from the later commit ${old_revision}. VERSION and latest stay."
