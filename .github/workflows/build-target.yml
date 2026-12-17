@@ -60,7 +60,7 @@ jobs:
       - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         id: packages
         with:
-          client-id: ${{ vars.CLICKHOUSE_GHA_APP_ID }}
+          client-id: ${{ vars.CLICKHOUSE_GHA_CLIENT_ID }}
           private-key: ${{ secrets.CLICKHOUSE_GHA_PRIVATE_KEY }}
           owner: ClickHouse
           repositories: pgprivs
