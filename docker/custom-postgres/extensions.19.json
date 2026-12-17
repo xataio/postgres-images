@@ -153,6 +153,7 @@
     },
     {
       "name": "wal2json",
+      "sql": false,
       "package": "postgresql-19-wal2json",
       "package_version": "2.7-2.pgdg12+1",
       "version": "2.6",
@@ -198,6 +199,7 @@
     },
     {
       "name": "auto_explain",
+      "sql": false,
       "version": "1.0",
       "description": "Automatic query plan logging",
       "docs_url": "https://www.postgresql.org/docs/current/auto-explain.html",
@@ -209,6 +211,7 @@
     },
     {
       "name": "auth_delay",
+      "sql": false,
       "version": "1.0",
       "description": "Pause briefly before reporting authentication failure",
       "docs_url": "https://www.postgresql.org/docs/current/auth-delay.html",
@@ -807,6 +810,7 @@
     },
     {
       "name": "xatautils",
+      "sql": false,
       "version": "0.3.17",
       "description": "Xata utilities (built from source)",
       "docs_url": "https://github.com/ClickHouse/pgprivs",

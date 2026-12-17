@@ -57,10 +57,10 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - uses: actions/create-github-app-token@v3
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         id: packages
         with:
-          app-id: ${{ vars.CLICKHOUSE_GHA_APP_ID }}
+          client-id: ${{ vars.CLICKHOUSE_GHA_APP_ID }}
           private-key: ${{ secrets.CLICKHOUSE_GHA_PRIVATE_KEY }}
           owner: ClickHouse
           repositories: pgprivs
@@ -103,4 +103,4 @@ jobs:
           if docker buildx imagetools inspect "$OLD_IMAGE" >/dev/null 2>&1; then
             args=(--old "$OLD_IMAGE")
           fi
-          test/cnpg-smoke.sh "${args[@]}" "$LOCAL_IMAGE" "$MAJOR" "$SECURITY_LIB"
+          test/cnpg-smoke.sh "${args[@]}" "$LOCAL_IMAGE" "$MAJOR" "$SECURITY_LIB" "$MANIFEST_DIR"

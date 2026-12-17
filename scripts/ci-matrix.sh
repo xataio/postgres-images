@@ -7,8 +7,9 @@
 #   IMAGE                only this image, e.g. postgres (optional)
 #   PG_VERSION_OVERRIDE  build only its major at this PGDG version (optional)
 #
-# The CloudNativePG smoke test runs on amd64 for each cnpg-postgres-plus major
-# and for postgres-18, and on arm64 for cnpg-postgres-plus-18.
+# Cover each distinct preload list on amd64, including pg_duckdb on analytics.
+# The postgres variant shares the standard manifests. Use PG 18 to check the
+# pgprivs substitution and the arm64 rollout without repeating every kind test.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -42,9 +43,7 @@ targets="$(docker buildx bake --print ci 2>/dev/null | jq -c \
   }
   | select($image == "" or .image == $image)
   | select($major == "" or .major == $major)
-  # The smoke test reads the manifests in docker/custom-postgres.
-  | .smoke = (.manifest_dir == "docker/custom-postgres"
-              and (.image == "cnpg-postgres-plus" or .target == "postgres-18"))]')"
+  | .smoke = (.image == "cnpg-postgres-plus" or .image == "xata-analytics" or .target == "postgres-18")]')"
 
 if [ "$(jq length <<<"$targets")" = 0 ]; then
   echo "no target for image '${IMAGE}' and major '${MAJOR}'" >&2

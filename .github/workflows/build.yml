@@ -21,7 +21,6 @@ on:
 
 permissions: {}
 
-# Cancel the older comparison when the pull request changes.
 concurrency:
   group: ${{ github.event_name == 'pull_request' && format('test-bake-pr-{0}', github.ref) || format('build-run-{0}', github.run_id) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}

@@ -87,6 +87,11 @@ target "_common" {
   context    = "."
   target     = "standard"
   secret     = ["id=github_token,env=GITHUB_TOKEN"]
+  args = {
+    BASE                = base
+    PGBACKREST_VERSION  = pgbackrestVersion
+    POSTGIS_CLI_VERSION = postgisCliVersion
+  }
 }
 
 target "cnpg-postgres-plus" {
@@ -99,12 +104,9 @@ target "cnpg-postgres-plus" {
   annotations = ociAnnotations("cnpg-postgres-plus", major)
   tags = ["${REGISTRY}/cnpg-postgres-plus:${pgVersion(major)}-${BUILD_ID}"]
   args = {
-    BASE                = base
-    PG_MAJOR            = major
-    PG_VERSION          = pgPackageVersion(major)
-    PGBACKREST_VERSION  = pgbackrestVersion
-    POSTGIS_CLI_VERSION = postgisCliVersion
-    SECURITY_LIB        = "xatautils"
+    PG_MAJOR     = major
+    PG_VERSION   = pgPackageVersion(major)
+    SECURITY_LIB = "xatautils"
   }
 }
 
@@ -118,12 +120,9 @@ target "postgres" {
   annotations = ociAnnotations("postgres", major)
   tags = ["${REGISTRY}/postgres:${pgVersion(major)}-${BUILD_ID}"]
   args = {
-    BASE                = base
-    PG_MAJOR            = major
-    PG_VERSION          = pgPackageVersion(major)
-    PGBACKREST_VERSION  = pgbackrestVersion
-    POSTGIS_CLI_VERSION = postgisCliVersion
-    SECURITY_LIB        = "pgprivs"
+    PG_MAJOR     = major
+    PG_VERSION   = pgPackageVersion(major)
+    SECURITY_LIB = "pgprivs"
   }
 }
 
@@ -138,14 +137,11 @@ target "xata-analytics" {
   annotations = ociAnnotations("xata-analytics", major)
   tags = ["${REGISTRY}/xata-analytics:${pgVersion(major)}-${BUILD_ID}"]
   args = {
-    PG_DUCKDB_PKG       = "ghcr.io/xataio/postgres-images/pg-duckdb-pkg:v1.1.1-duckdbv1.4.3-pg${major}-xata1"
-    DUCKDB_EXTENSIONS   = "ghcr.io/xataio/postgres-images/duckdb-extensions:aa489ac8b7b3@sha256:27cfdfb07d277a89a11e3886805b6e65ee1684f151c778ee270c2056173a8dae"
-    BASE                = base
-    PG_MAJOR            = major
-    PG_VERSION          = pgPackageVersion(major)
-    PGBACKREST_VERSION  = pgbackrestVersion
-    POSTGIS_CLI_VERSION = postgisCliVersion
-    MANIFEST_DIR        = "docker/analytics"
-    SECURITY_LIB        = "xatautils"
+    PG_DUCKDB_PKG     = "ghcr.io/xataio/postgres-images/pg-duckdb-pkg:v1.1.1-duckdbv1.4.3-pg${major}-xata1"
+    DUCKDB_EXTENSIONS = "ghcr.io/xataio/postgres-images/duckdb-extensions:aa489ac8b7b3@sha256:27cfdfb07d277a89a11e3886805b6e65ee1684f151c778ee270c2056173a8dae"
+    PG_MAJOR          = major
+    PG_VERSION        = pgPackageVersion(major)
+    MANIFEST_DIR      = "docker/analytics"
+    SECURITY_LIB      = "xatautils"
   }
 }

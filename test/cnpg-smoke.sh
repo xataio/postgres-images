@@ -182,7 +182,7 @@ cluster_json() {
     | ([$m.extensions[] | select(.preload_required == true) | .name]
        | map(if . == "xatautils" then $lib else . end)) as $preload
     | ([$lib] + ($preload - [$lib])) as $preload
-    | ([$m.extensions[].name] - ["xatautils", $lib, "auto_explain", "auth_delay", "wal2json"]
+    | ([$m.extensions[] | select(.sql != false) | .name]
        | sort | join(", ")) as $privileged
     # CloudNativePG applies all parameters at once, so the settings that the
     # backend sets after the first restart (PG 16) go in with the others.

@@ -1,12 +1,11 @@
-#!/bin/bash
-set -e
+#!/usr/bin/env bash
+set -euo pipefail
 
 echo "Verifying SQL extension versions..."
 mismatches=()
 
-while read -r name expected_version; do
-    # Modules and plugins have no SQL extension.
-    if [[ "$name" == "auto_explain" || "$name" == "auth_delay" || "$name" == "wal2json" ]]; then
+while read -r name expected_version kind; do
+    if [[ "$kind" == module ]]; then
         so_path=$(find /usr/lib/postgresql -name "${name}.so" 2>/dev/null)
         if [[ -z "$so_path" ]]; then
             mismatches+=("Module '${name}' not found (.so missing)")
@@ -14,15 +13,11 @@ while read -r name expected_version; do
         continue
     fi
 
-    if [[ "$name" != "@SECURITY_LIB@" ]]; then
-        actual_version=$(psql -tAc "SELECT default_version FROM pg_available_extensions WHERE name='${name}';" 2>/dev/null | xargs)
-        if [ -z "$actual_version" ]; then
-            mismatches+=("Extension '${name}' not found (expected ${expected_version})")
-        elif [ "$actual_version" != "$expected_version" ]; then
-            mismatches+=("Extension '${name}': expected ${expected_version}, found ${actual_version}")
-        fi
-    else
-        echo "Skipping SQL version check for ${name}"
+    actual_version=$(psql -XAtc "SELECT default_version FROM pg_available_extensions WHERE name='${name}';")
+    if [ -z "$actual_version" ]; then
+        mismatches+=("Extension '${name}' not found (expected ${expected_version})")
+    elif [ "$actual_version" != "$expected_version" ]; then
+        mismatches+=("Extension '${name}': expected ${expected_version}, found ${actual_version}")
     fi
 done < /usr/local/share/extensions-versions.txt
 

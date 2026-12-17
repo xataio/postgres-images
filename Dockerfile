@@ -69,7 +69,8 @@ jq -r --arg lib "${SECURITY_LIB}" '.extensions[] | select(.name==$lib) | .versio
     /tmp/extensions.json > /out/lib/version
 test -s /out/lib/version
 cp /out/lib/version /out/image/security-lib-version
-jq -r '.extensions[] | "\(.name) \(.version)"' /tmp/extensions.json > /out/image/extensions-versions.txt
+jq -r '.extensions[] | [.name, .version, (if .sql == false then "module" else "sql" end)] | join(" ")' \
+    /tmp/extensions.json > /out/image/extensions-versions.txt
 EOF
 
 # Downloads pg_stat_monitor from the Percona repository.
@@ -170,8 +171,7 @@ set -euxo pipefail
 dpkg -i /fetch/security-lib.deb
 test "$(dpkg-query -W -f='${Version}' "${SECURITY_LIB}")" = "$(cat /image/security-lib-version)"
 install -m 0644 /image/extensions-versions.txt /usr/local/share/extensions-versions.txt
-sed "s/@SECURITY_LIB@/${SECURITY_LIB}/" /verify-extensions.sh > /usr/local/bin/verify-extensions.sh
-chmod 0755 /usr/local/bin/verify-extensions.sh
+install -m 0755 /verify-extensions.sh /usr/local/bin/verify-extensions.sh
 rm -rf /var/log/*
 EOF
 USER 26
