@@ -22,9 +22,7 @@ analytics. The default group builds only the two standard variants.
 
 ```sh
 docker buildx bake --print ci
-GITHUB_TOKEN="$(gh auth token)" docker buildx bake --load \
-  --set '*.tags=localhost/postgres-images/cnpg-postgres-plus:18-test' cnpg-postgres-plus-18
-test/run.sh localhost/postgres-images/cnpg-postgres-plus:18-test 18
+GITHUB_TOKEN="$(gh auth token)" make build-local TARGET=cnpg-postgres-plus-18
 ```
 
 The server package pins live in `docker-bake.hcl`. To build a previous
@@ -35,15 +33,18 @@ Set `"sql": false` in the extension manifest for a library without a SQL
 extension. Bake checks its shared object instead of a SQL version, and the
 CNPG test omits it from the list of privileged extensions.
 
+The `Makefile` is a thin wrapper: it reads `docker-bake.hcl` for PG_MAJOR,
+SECURITY_LIB and MANIFEST_DIR, so a target's pins stay in one place.
+
 ## Test a local image
 
 Use Bash, Docker and jq. The tests start a server without network access,
 run the extension checks and restore a local pgBackRest backup.
 
 ```sh
-test/run.sh localhost/cnpg-postgres-plus:18.7-test 18
-test/run.sh localhost/postgres:18.7-test 18 pgprivs
-test/run.sh localhost/xata-analytics:18.7-test 18 xatautils docker/analytics
+make test TARGET=cnpg-postgres-plus-18
+make test TARGET=postgres-18
+make test TARGET=xata-analytics-18
 ```
 
 With kind, kubectl and curl, check replication, switchover and replacement of a
@@ -51,10 +52,10 @@ published image. Use a separate candidate tag for the same minor. The test
 creates a disposable cluster with its own kubeconfig.
 
 ```sh
-test/cnpg-smoke.sh --old ghcr.io/xataio/postgres-images/cnpg-postgres-plus:18.7 \
-  localhost/cnpg-postgres-plus:18.7-test 18
-test/cnpg-smoke.sh --old ghcr.io/xataio/postgres-images/xata-analytics:18.7 \
-  localhost/xata-analytics:18.7-test 18 xatautils docker/analytics
+make test-cnpg TARGET=cnpg-postgres-plus-18 \
+  OLD_IMAGE=ghcr.io/xataio/postgres-images/cnpg-postgres-plus:18.7
+make test-cnpg TARGET=xata-analytics-18 \
+  OLD_IMAGE=ghcr.io/xataio/postgres-images/xata-analytics:18.7
 ```
 
 ## Releases
