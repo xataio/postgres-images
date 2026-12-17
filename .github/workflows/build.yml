@@ -103,12 +103,11 @@ jobs:
     # digests for GitHub's Re-run failed jobs, which skips successful jobs.
     if: success() && needs.prepare.outputs.release == 'true' && needs.release-build.result == 'success'
     runs-on: ubuntu-24.04
-    # One publish of an image version at a time. GitHub keeps one pending job
-    # per group and cancels an older pending one. The gate then fails, and a
-    # re-run of that job is safe: publish-index.sh never moves VERSION or
-    # latest back to an older commit.
+    # Serialize each major because different minors can share latest.
+    # GitHub cancels older pending jobs. A retry skips all tags if a
+    # newer release already moved the minor tag or latest.
     concurrency:
-      group: publish-${{ matrix.image }}-${{ matrix.version }}
+      group: publish-${{ matrix.image }}-${{ matrix.major }}
       cancel-in-progress: false
     permissions:
       contents: read
@@ -248,7 +247,7 @@ jobs:
           [ "$PREPARE" = success ] || { echo "prepare failed"; exit 1; }
           [ "$BUILD" = success ] || { echo "build failed"; exit 1; }
           if [ "$RELEASE" = true ] && [ "$PUBLISH" = cancelled ]; then
-            echo "publish cancelled: a newer run of the same image version waited for it. Re-run the failed jobs to add the commit tags."
+            echo "Publication cancelled. Re-run failed jobs. Superseded releases skip all tags."
             exit 1
           fi
           if [ "$RELEASE" = true ] && [ "$PUBLISH" != success ]; then echo "publish failed"; exit 1; fi

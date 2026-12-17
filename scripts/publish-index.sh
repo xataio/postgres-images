@@ -17,11 +17,11 @@
 #   --now TIME           the UTC time of the pinned tag, as 20261122T164807Z
 #   --platforms LIST     the platforms that DIGEST_DIR must hold, no more and no
 #                        less (default linux/amd64,linux/arm64)
-#   --revision SHA       the commit of the build. With --release, VERSION and
-#                        latest do not move when the current VERSION index is
-#                        from a later commit. Needs the full git history.
+#   --revision SHA       the commit of the build. With --release, skip all
+#                        tags if VERSION or the requested latest is newer.
+#                        Needs the full git history.
 #
-# Each release gets a new pinned tag. Never replace a pinned tag.
+# Reuse the pin on a retry. Never replace a pinned tag.
 # Print pinned= for GITHUB_OUTPUT. Leave it empty for a superseded run.
 set -euo pipefail
 
@@ -61,9 +61,26 @@ inspect_raw() {
   log "cannot read $1: $(cat "$ERR")"
   return 1
 }
-# is_later A B: commit A is a descendant of commit B.
-is_later() {
-  [ "$1" != "$2" ] && git merge-base --is-ancestor "$2" "$1"
+# Check both moving tags before writing any tag. GitHub keeps the run
+# number on retries, but increments it for a weekly build of the same SHA.
+check_order() {
+  local tag="$1" index="${2:-null}" rev run
+  rev="$(jq -r '.annotations["org.opencontainers.image.revision"] // empty' <<<"$index")"
+  [ -n "$REVISION" ] && [ -n "$rev" ] || return 0
+  if ! git cat-file -e "${rev}^{commit}" 2>/dev/null; then
+    log "Cannot verify revision ${rev} of ${REPO}:${tag}. Refusing to move release tags."
+    exit 1
+  fi
+  if [ "$rev" = "$REVISION" ]; then
+    [ -n "${GITHUB_RUN_NUMBER:-}" ] || return 0
+    run="$(jq -r '.annotations["io.xata.run-number"] // 0 | tonumber' <<<"$index")"
+    [ "$run" -gt "$GITHUB_RUN_NUMBER" ] || return 0
+  elif ! git merge-base --is-ancestor "$REVISION" "$rev"; then
+    return 0
+  fi
+  log "${REPO}:${tag} is from a newer build. Skipping publication."
+  echo 'pinned='
+  exit 0
 }
 shopt -s nullglob
 files=("$DIR"/*.json)
@@ -87,6 +104,18 @@ if [ -n "$REVISION" ]; then
   fi
 fi
 
+if [ "$RELEASE" = 1 ]; then
+  if [ -n "${GITHUB_RUN_NUMBER:-}" ]; then
+    args+=(--annotation "index:io.xata.run-number=${GITHUB_RUN_NUMBER}")
+  fi
+  current="$(inspect_raw "${REPO}:${VERSION}")"
+  check_order "$VERSION" "$current"
+  if [ "$LATEST" = 1 ]; then
+    latest="$(inspect_raw "${REPO}:latest")"
+    check_order latest "$latest"
+  fi
+fi
+
 if [ "${#SHA_TAGS[@]}" -gt 0 ]; then
   tags=()
   for t in "${SHA_TAGS[@]}"; do tags+=(-t "${REPO}:${t}"); done
@@ -94,16 +123,36 @@ if [ "${#SHA_TAGS[@]}" -gt 0 ]; then
   log "tagged ${SHA_TAGS[*]}"
 fi
 
-if [ "$RELEASE" = 1 ]; then
-  current="$(inspect_raw "${REPO}:${VERSION}")"
-  old_revision="$(jq -r '.annotations["org.opencontainers.image.revision"] // empty' <<<"${current:-null}")"
-  if [ -n "$REVISION" ] && [ -n "$old_revision" ] && ! git cat-file -e "${old_revision}^{commit}" 2>/dev/null; then
-    log "Cannot verify revision ${old_revision} of ${REPO}:${VERSION}. Refusing to move release tags."
-    exit 1
+# Buildx flattens the platform indexes, including their attestations.
+# Compare the resulting manifests, not the input index digests or SHA.
+find_matching_pin() {
+  local pin candidate published previous
+  pinned=""
+  pin="$(jq -r '.annotations["io.xata.pinned-tag"] // empty' <<<"${current:-null}")"
+  [ -n "$pin" ] || return 0
+  # A new run must advance the ordering metadata even for identical images.
+  if [ -n "${GITHUB_RUN_NUMBER:-}" ]; then
+    jq -e --arg run "$GITHUB_RUN_NUMBER" --arg rev "$REVISION" '
+      .annotations["io.xata.run-number"] == $run and
+      (.annotations["org.opencontainers.image.revision"] // "") == $rev
+    ' <<<"$current" >/dev/null || return 0
   fi
-  if [ -n "$REVISION" ] && [ -n "$old_revision" ] && is_later "$old_revision" "$REVISION"; then
-    log "older: ${REPO}:${VERSION} is from the later commit ${old_revision}. VERSION and latest stay."
-    pinned=""
+  published="$(jq -c '[.manifests[].digest] | sort' <<<"$current")"
+  candidate="$(imagetools create --dry-run "${args[@]}" "${sources[@]}" | jq -c '[.manifests[].digest] | sort')"
+  [ "$published" = "$candidate" ] || return 0
+  previous="$(inspect_raw "${REPO}:${pin}")"
+  [ "$previous" = "$current" ] || return 0
+  pinned="$pin"
+}
+
+if [ "$RELEASE" = 1 ]; then
+  find_matching_pin
+  if [ -n "$pinned" ]; then
+    # A partial push may have missed the last tag.
+    if [ "$LATEST" = 1 ] && [ "$latest" != "$current" ]; then
+      imagetools create -t "${REPO}:latest" "${REPO}:${pinned}" >&2
+    fi
+    log "unchanged: ${REPO}:${VERSION} keeps ${pinned}"
   else
     pinned="${VERSION}-${NOW}"
     existing="$(inspect_raw "${REPO}:${pinned}")"
