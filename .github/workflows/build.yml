@@ -1,0 +1,64 @@
+name: Test Bake images
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      image:
+        description: Image to build
+        type: choice
+        default: all
+        options:
+          - all
+          - cnpg-postgres-plus
+          - postgres
+          - xata-analytics
+      pg_version:
+        description: Build only one major at this PGDG version of postgresql-<major>, e.g. 18.4-1.pgdg12+1
+        type: string
+        required: false
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('test-bake-pr-{0}', github.ref) || format('build-run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      build: ${{ steps.matrix.outputs.build }}
+      created: ${{ steps.matrix.outputs.created }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - id: matrix
+        env:
+          IMAGE: ${{ inputs.image != 'all' && inputs.image || '' }}
+          PG_VERSION_OVERRIDE: ${{ inputs.pg_version }}
+        run: |
+          scripts/ci-matrix.sh >> "$GITHUB_OUTPUT"
+          echo "created=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: build ${{ matrix.target }} ${{ matrix.arch }}
+    needs: prepare
+    permissions:
+      contents: read
+      packages: read
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.prepare.outputs.build) }}
+    uses: ./.github/workflows/build-target.yml
+    with:
+      entry: ${{ toJSON(matrix) }}
+      created: ${{ needs.prepare.outputs.created }}
+      pg_version: ${{ inputs.pg_version }}
+    secrets:
+      CLICKHOUSE_GHA_PRIVATE_KEY: ${{ secrets.CLICKHOUSE_GHA_PRIVATE_KEY }}

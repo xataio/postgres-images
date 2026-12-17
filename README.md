@@ -15,6 +15,27 @@ The repository is open source and the images are public, but we only offer suppo
 The `postgres` variant uses neutral library and role names. The `minimal`
 base option selects a CloudNativePG base image for a build.
 
+## Build with Docker Bake
+
+Use Docker Buildx and a token with read access to the `ClickHouse/pgprivs`
+releases. BuildKit mounts the token as a secret. The `ci` group includes
+analytics. The default group builds only the two standard variants.
+
+```sh
+docker buildx bake --print ci
+GITHUB_TOKEN="$(gh auth token)" docker buildx bake --load \
+  --set '*.tags=localhost/postgres-images/cnpg-postgres-plus:18-test' cnpg-postgres-plus-18
+test/run.sh localhost/postgres-images/cnpg-postgres-plus:18-test 18
+```
+
+The server package pins live in `docker-bake.hcl`. To build a previous
+minor, set `PG_VERSION_OVERRIDE` to its full PGDG package version and
+select a target for the same major.
+
+Set `"sql": false` in the extension manifest for a library without a SQL
+extension. Bake checks its shared object instead of a SQL version, and the
+CNPG test omits it from the list of privileged extensions.
+
 ## Test a local image
 
 Use Bash, Docker and jq. The tests start a server without network access,

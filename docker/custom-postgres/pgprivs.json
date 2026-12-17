@@ -1,5 +1,6 @@
 {
   "name": "pgprivs",
+  "sql": false,
   "version": "0.3.17",
   "description": "Privilege controls for database roles",
   "docs_url": "https://github.com/ClickHouse/pgprivs",
