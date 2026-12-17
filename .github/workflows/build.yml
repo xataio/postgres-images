@@ -99,7 +99,9 @@ jobs:
   publish:
     name: publish ${{ matrix.target }}
     needs: [prepare, release-build]
-    if: needs.prepare.outputs.release == 'true'
+    # A failed platform blocks tags for every target. Keep successful
+    # digests for GitHub's Re-run failed jobs, which skips successful jobs.
+    if: success() && needs.prepare.outputs.release == 'true' && needs.release-build.result == 'success'
     runs-on: ubuntu-24.04
     # One publish of an image version at a time. GitHub keeps one pending job
     # per group and cancels an older pending one. The gate then fails, and a
@@ -169,17 +171,20 @@ jobs:
           [ -n "$OVERRIDE" ] || [ "$MAJOR" != 17 ] || args+=(--latest)
           scripts/publish-index.sh "${args[@]}" "$REPO" "$VERSION" digest >> "$GITHUB_OUTPUT"
 
-      - if: steps.index.outputs.pinned != ''
-        env:
+      - env:
           IMAGE: ${{ matrix.image }}
           VERSION: ${{ matrix.version }}
           PINNED: ${{ steps.index.outputs.pinned }}
         run: |
           mkdir -p version
-          echo "${IMAGE} ${VERSION}=${PINNED}" > "version/${{ matrix.target }}.txt"
+          if [ -n "$PINNED" ]; then
+            echo "${IMAGE} ${VERSION}=${PINNED}" > "version/${{ matrix.target }}.txt"
+          else
+            # Distinguish an older run from an expired artifact.
+            touch "version/${{ matrix.target }}.skipped"
+          fi
 
-      - if: steps.index.outputs.pinned != ''
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: version-${{ matrix.target }}
           path: version/
@@ -188,7 +193,7 @@ jobs:
   # Sends image-key:version=pinned,...|image-key:... to sync-versions.yml.
   trigger-sync:
     needs: [prepare, publish]
-    if: needs.prepare.outputs.sync == 'true'
+    if: success() && needs.prepare.outputs.sync == 'true' && needs.publish.result == 'success'
     runs-on: ubuntu-24.04
     permissions:
       actions: write
@@ -201,7 +206,15 @@ jobs:
 
       - env:
           GH_TOKEN: ${{ github.token }}
+          PUBLISH: ${{ needs.prepare.outputs.publish }}
         run: |
+          targets="$(jq -er '.include[].target' <<<"$PUBLISH")"
+          for target in $targets; do
+            if [ ! -s "version/$target.txt" ] && [ ! -f "version/$target.skipped" ]; then
+              echo "Missing version artifact for $target. Re-run all jobs."
+              exit 1
+            fi
+          done
           shopt -s nullglob
           # Maki tracks these two sources. White-label deployments configure postgres separately.
           files=(version/cnpg-postgres-plus-*.txt version/xata-analytics-*.txt)

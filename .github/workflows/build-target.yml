@@ -163,6 +163,7 @@ jobs:
         run: |
           mkdir -p digest
           digest="$(jq -r --arg t "$TARGET" '.[$t]["containerimage.digest"]' <<<"$METADATA")"
+          echo "Pushed by digest: \`${REGISTRY}/${IMAGE}@${digest}\` (${PLATFORM})" >> "$GITHUB_STEP_SUMMARY"
           scripts/record-digest.sh "$LOCAL_IMAGE" "${REGISTRY}/${IMAGE}" "$digest" "$PLATFORM" "digest/${ARCH}.json"
 
       - if: inputs.release

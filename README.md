@@ -68,6 +68,13 @@ the image index. Each release gets an immutable `<minor>-<UTC timestamp>`
 tag and updates the minor tag. `latest` follows PostgreSQL 17. Manual
 package overrides skip `latest` and version sync.
 
+If a release build fails, the other builds finish, but no release tags
+move and version sync does not run. Each build lists its pushed digest in
+the job summary. Keep untagged manifests in the registry for **Re-run
+failed jobs**. After the digest or version artifacts expire (one day),
+use **Re-run all jobs**. A failure in
+the later publish step can leave some targets tagged, but blocks sync.
+
 ## Extension updates
 
 Edit `docker/<variant>/extensions.<major>.json` for each target. Specify
