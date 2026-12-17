@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs an image as a CloudNativePG operand on a disposable kind cluster.
 #
-# Usage: test/cnpg-smoke.sh [--old IMAGE] [--keep] IMAGE PG_MAJOR [SECURITY_LIB]
+# Usage: test/cnpg-smoke.sh [--old IMAGE] [--keep] IMAGE PG_MAJOR [SECURITY_LIB] [MANIFEST_DIR]
 #
 #   --old IMAGE  also start a cluster on IMAGE, then change it to IMAGE and
 #                compare the data, extensions and collations
@@ -37,13 +37,16 @@ while [ $# -gt 0 ]; do
     *) break ;;
   esac
 done
-IMAGE="${1:?usage: test/cnpg-smoke.sh [--old IMAGE] [--keep] IMAGE PG_MAJOR [SECURITY_LIB]}"
-PG_MAJOR="${2:?usage: test/cnpg-smoke.sh [--old IMAGE] [--keep] IMAGE PG_MAJOR [SECURITY_LIB]}"
+USAGE="usage: test/cnpg-smoke.sh [--old IMAGE] [--keep] IMAGE PG_MAJOR [SECURITY_LIB] [MANIFEST_DIR]"
+IMAGE="${1:?$USAGE}"
+PG_MAJOR="${2:?$USAGE}"
 SECURITY_LIB="${3:-xatautils}"
+MANIFEST_DIR="${4:-docker/custom-postgres}"
 
 cd "$(dirname "$0")/.."
 DIR="test/cnpg"
-EXT_JSON="docker/custom-postgres/extensions.${PG_MAJOR}.json"
+EXT_JSON="${MANIFEST_DIR}/extensions.${PG_MAJOR}.json"
+[ -r "$EXT_JSON" ] || { echo "cannot read manifest: $EXT_JSON" >&2; exit 1; }
 for cmd in kind kubectl jq docker curl; do
   command -v "$cmd" >/dev/null || { echo "missing: $cmd" >&2; exit 1; }
 done

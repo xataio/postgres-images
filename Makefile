@@ -241,7 +241,7 @@ test-compat: ## Check extensions, locales and backup/restore offline
 
 .PHONY: test-cnpg
 test-cnpg: ## Test on kind (set OLD_IMAGE to check image replacement)
-	test/cnpg-smoke.sh $(if $(OLD_IMAGE),--old "$(OLD_IMAGE)") "$(FULL_IMAGE_NAME):$(IMAGE_TAG)" "$(PG_MAJOR)" "$(SECURITY_LIB)"
+	test/cnpg-smoke.sh $(if $(OLD_IMAGE),--old "$(OLD_IMAGE)") "$(FULL_IMAGE_NAME):$(IMAGE_TAG)" "$(PG_MAJOR)" "$(SECURITY_LIB)" "$(DOCKERFILE_DIR)"
 
 .PHONY: build-and-test
 build-and-test: build-local test ## Build locally and run tests

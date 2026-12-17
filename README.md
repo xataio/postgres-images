@@ -33,6 +33,8 @@ creates a disposable cluster with its own kubeconfig.
 ```sh
 test/cnpg-smoke.sh --old ghcr.io/xataio/postgres-images/cnpg-postgres-plus:18.7 \
   localhost/cnpg-postgres-plus:18.7-test 18
+test/cnpg-smoke.sh --old ghcr.io/xataio/postgres-images/xata-analytics:18.7 \
+  localhost/xata-analytics:18.7-test 18 xatautils docker/analytics
 ```
 
 After `make build-local`, use the same build variables to run these tests:
