@@ -53,7 +53,7 @@ jobs:
         id: token
         uses: actions/create-github-app-token@v3
         with:
-          app-id: ${{ vars.CLICKHOUSE_GHA_APP_ID }}
+          client-id: ${{ vars.CLICKHOUSE_GHA_CLIENT_ID }}
           private-key: ${{ secrets.CLICKHOUSE_GHA_PRIVATE_KEY }}
           owner: clickhouse
           permission-contents: read
