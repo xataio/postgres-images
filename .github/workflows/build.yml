@@ -203,7 +203,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           shopt -s nullglob
-          files=(version/*.txt)
+          # Maki tracks these two sources. White-label deployments configure postgres separately.
+          files=(version/cnpg-postgres-plus-*.txt version/xata-analytics-*.txt)
           if [ "${#files[@]}" = 0 ]; then
             echo "No version data"
             exit 0
