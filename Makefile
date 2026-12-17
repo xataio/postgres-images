@@ -387,13 +387,3 @@ test-github-access: check-github-token ## Test GitHub token access to pgprivs re
 		echo "  3. Token has read access to pgprivs repository"; \
 		exit 1; \
 	fi
-
-# Build experimental image
-.PHONY: build-experimental
-build-experimental: check-github-token ## Build experimental image locally
-	@echo "Building experimental PostgreSQL image..."
-	$(MAKE) build-and-test \
-		DOCKERFILE_DIR=docker/experimental \
-		IMAGE_NAME=xataio/postgres-images/experimental \
-		PG_MAJOR=17 \
-		IMAGE_TAG=experimental-local

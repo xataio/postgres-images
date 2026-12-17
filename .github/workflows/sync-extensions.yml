@@ -49,7 +49,6 @@ jobs:
           declare -A OFFERING_MAP=(
             ["analytics"]="analytics"
             ["custom-postgres"]="postgres"
-            ["experimental"]="experimental"
           )
 
           # Build the YAML content to a temp file (without timestamp for comparison)
@@ -65,7 +64,7 @@ jobs:
           echo "offerings:" >> "$TEMP_FILE"
 
           # Process each offering directory
-          for offering_dir in analytics custom-postgres experimental; do
+          for offering_dir in analytics custom-postgres; do
             offering_name="${OFFERING_MAP[$offering_dir]}"
             dir_path="docker/${offering_dir}"
 
@@ -110,6 +109,10 @@ jobs:
               ' "$ext_file" >> "$TEMP_FILE"
             done
           done
+
+          # Keep metadata for published images after their builds retire.
+          # Replace each active major's extension list as a unit.
+          EXTENSIONS_FILE="$EXTENSIONS_FILE" yq -i '.offerings = (load(strenv(EXTENSIONS_FILE)).offerings * .offerings)' "$TEMP_FILE"
 
           # Compare content (ignoring timestamp) to check if there are real changes
           EXISTING_CONTENT=$(sed 's/last_updated: "[^"]*"/last_updated: "__TIMESTAMP__"/' "$EXTENSIONS_FILE" 2>/dev/null || echo "")

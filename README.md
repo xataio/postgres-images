@@ -4,6 +4,17 @@ Contains custom-built PostgreSQL images for the Xata platform.
 
 The repository is open source and the images are public, but we only offer support for these images as part of the Xata platform. See https://xata.io for details.
 
+## Image builds
+
+| Image | PostgreSQL majors | Security library |
+| --- | --- | --- |
+| `cnpg-postgres-plus` | 16, 17, 18, 19 | `xatautils` |
+| `postgres` | 17, 18, 19 | `pgprivs` |
+| `xata-analytics` | 17, 18 | `xatautils` |
+
+The `postgres` variant uses neutral library and role names. The `minimal`
+base option selects a CloudNativePG base image for a build.
+
 ## Prerequisites:
 
 ```brew install coreutils```
