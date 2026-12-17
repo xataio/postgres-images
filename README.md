@@ -26,7 +26,7 @@ test/run.sh localhost/postgres:18.7-test 18 pgprivs
 test/run.sh localhost/xata-analytics:18.7-test 18 xatautils docker/analytics
 ```
 
-With kind and kubectl, check replication, switchover and replacement of a
+With kind, kubectl and curl, check replication, switchover and replacement of a
 published image. Use a separate candidate tag for the same minor. The test
 creates a disposable cluster with its own kubeconfig.
 
@@ -34,6 +34,15 @@ creates a disposable cluster with its own kubeconfig.
 test/cnpg-smoke.sh --old ghcr.io/xataio/postgres-images/cnpg-postgres-plus:18.7 \
   localhost/cnpg-postgres-plus:18.7-test 18
 ```
+
+After `make build-local`, use the same build variables to run these tests:
+
+```sh
+make test-compat PG_MAJOR=18 IMAGE_TAG=18.7-test
+make test-cnpg PG_MAJOR=18 IMAGE_TAG=18.7-test OLD_IMAGE=ghcr.io/xataio/postgres-images/cnpg-postgres-plus:18.7
+```
+
+Omit `OLD_IMAGE` to skip image replacement.
 
 ## Prerequisites:
 

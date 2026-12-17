@@ -29,9 +29,11 @@ OLD_IMAGE=""
 KEEP=0
 while [ $# -gt 0 ]; do
   case "$1" in
-    --old) OLD_IMAGE="$2"; shift 2 ;;
+    --old)
+      case "${2:-}" in ""|-*) echo "--old needs an IMAGE" >&2; exit 2 ;; esac
+      OLD_IMAGE="$2"; shift 2 ;;
     --keep) KEEP=1; shift ;;
-    -h|--help) sed -n '2,11p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,14p' "$0"; exit 0 ;;
     *) break ;;
   esac
 done
@@ -42,26 +44,31 @@ SECURITY_LIB="${3:-xatautils}"
 cd "$(dirname "$0")/.."
 DIR="test/cnpg"
 EXT_JSON="docker/custom-postgres/extensions.${PG_MAJOR}.json"
-for cmd in kind kubectl jq docker; do
+for cmd in kind kubectl jq docker curl; do
   command -v "$cmd" >/dev/null || { echo "missing: $cmd" >&2; exit 1; }
 done
 
+RUN_ID="$(date +%s)-$$"
 CREATED=0
-if [ -n "${KIND_NAME:-}" ] && [ -n "${KIND_KUBECONFIG:-}" ]; then
+if [ -n "${KIND_NAME:-}" ] || [ -n "${KIND_KUBECONFIG:-}" ]; then
+  if [ -z "${KIND_NAME:-}" ] || [ -z "${KIND_KUBECONFIG:-}" ]; then
+    echo "set both KIND_NAME and KIND_KUBECONFIG to reuse a cluster" >&2
+    exit 2
+  fi
   export KUBECONFIG="$KIND_KUBECONFIG"
 else
-  KIND_NAME="pgimg-smoke-$(date +%s)"
-  KUBECONFIG="$(mktemp -d)/kubeconfig"
-  export KUBECONFIG
+  KIND_NAME="pgimg-smoke-${RUN_ID}"
   CREATED=1
 fi
 NAMESPACES=()
 FAILED=0
 WORK="$(mktemp -d)"
+if [ "$CREATED" = 1 ]; then export KUBECONFIG="${WORK}/kubeconfig"; fi
 
 cleanup() {
   if [ "$KEEP" = 1 ]; then
     echo "kept: KIND_NAME=${KIND_NAME} KIND_KUBECONFIG=${KUBECONFIG} namespaces: ${NAMESPACES[*]:-}"
+    if [ "$CREATED" = 1 ]; then return; fi
   else
     for ns in "${NAMESPACES[@]:-}"; do
       [ -n "$ns" ] && kubectl delete namespace "$ns" --wait=false >/dev/null 2>&1 || true
@@ -92,9 +99,13 @@ psql_owner() {
 }
 
 primary() { kubectl get cluster -n "$NS" "$CLUSTER" -o jsonpath='{.status.currentPrimary}'; }
+
 replica() {
-  kubectl get pods -n "$NS" -l "cnpg.io/cluster=${CLUSTER},cnpg.io/instanceRole=replica" \
-    -o jsonpath='{.items[0].metadata.name}'
+  local names
+  names="$(kubectl get pods -n "$NS" -l "cnpg.io/cluster=${CLUSTER},cnpg.io/instanceRole=replica" \
+    -o jsonpath='{.items[*].metadata.name}')"
+  [ -n "$names" ] || die "no replica pod in ${NS}/${CLUSTER}"
+  echo "${names%% *}"
 }
 
 wait_healthy() {
@@ -304,7 +315,7 @@ snapshot() { psql_pod "$1" xata < "${DIR}/snapshot.sql"; }
 # scan_logs collects the warnings and errors of the instances and of the
 # operator for this cluster.
 scan_logs() {
-  local pod out="${WORK}/${NS}.warnings"
+  local pod prev out="${WORK}/${NS}.warnings"
   : > "$out"
   for pod in $(kubectl get pods -n "$NS" -l "cnpg.io/cluster=${CLUSTER}" -o name); do
     for prev in "" "--previous"; do
@@ -325,7 +336,7 @@ scan_logs() {
   grep -i '^warning' "${WORK}/${NS}.apply.log" 2>/dev/null | sed 's/^/apply /' >> "$out" || true
   if [ -s "$out" ]; then
     log "warnings and errors in ${NS} (deduplicated):"
-    sed -E 's/[0-9]{4}-[0-9]{2}-[0-9]{2}[T ][0-9:.]+Z?//g' "$out" | sort | uniq -c | sort -rn | head -40
+    sed -E 's/[0-9]{4}-[0-9]{2}-[0-9]{2}[T ][0-9:.]+Z?//g' "$out" | sort | uniq -c | sort -rn | sed -n '1,40p'
   else
     log "no warnings or errors in ${NS}"
   fi
@@ -335,10 +346,10 @@ scan_logs() {
 }
 
 new_namespace() {
-  NS="smoke-$1-${PG_MAJOR}-$(date +%s)"
+  NS="smoke-$1-${PG_MAJOR}-${RUN_ID}"
   CLUSTER="pg"
-  NAMESPACES+=("$NS")
   kubectl create namespace "$NS" >/dev/null
+  NAMESPACES+=("$NS")
 }
 
 scenario_basic() {
@@ -360,7 +371,7 @@ scenario_basic() {
 }
 
 scenario_upgrade() {
-  local p
+  local p r
   new_namespace upgrade
   log "== drop-in: ${OLD_IMAGE} -> ${IMAGE} in ${NS}"
   create_cluster "$OLD_IMAGE"
@@ -374,14 +385,16 @@ scenario_upgrade() {
   snapshot "$p" > "${WORK}/before.txt"
   psql_pod "$p" xata -c "SELECT postgis_full_version()" > "${WORK}/postgis-before.txt"
   amcheck "$p"
-  amcheck "$(replica)"
+  r="$(replica)"
+  amcheck "$r"
 
   log "change imageName to ${IMAGE}"
   kubectl patch cluster -n "$NS" "$CLUSTER" --type=merge -p "{\"spec\":{\"imageName\":\"${IMAGE}\"}}" 2>&1 \
     | tee -a "${WORK}/${NS}.apply.log"
   local deadline=$((SECONDS + TIMEOUT))
   until [ "$(kubectl get pods -n "$NS" -l "cnpg.io/cluster=${CLUSTER},cnpg.io/podRole=instance" -o json \
-      | jq --arg i "$IMAGE" '[.items[] | select(.spec.containers[0].image == $i and .status.phase == "Running")] | length')" = 2 ]; do
+      | jq --arg i "$IMAGE" '[.items[] | select(any(.spec.containers[]; .name == "postgres" and .image == $i)
+          and .status.phase == "Running")] | length')" = 2 ]; do
     [ $SECONDS -lt $deadline ] || die "pods did not move to ${IMAGE}"
     sleep 5
   done
@@ -393,7 +406,7 @@ scenario_upgrade() {
   snapshot "$p" > "${WORK}/after.txt"
   if diff -u "${WORK}/before.txt" "${WORK}/after.txt"; then
     log "snapshot unchanged ($(wc -l < "${WORK}/after.txt" | tr -d ' ') lines):"
-    grep -E '^(ext|db|coll|coll_mismatch|rows)\|' "${WORK}/after.txt" | sed 's/^/    /'
+    sed -En '/^(ext|db|coll|coll_mismatch|rows)[|]/s/^/    /p' "${WORK}/after.txt"
   else
     fail "snapshot changed after the image change"
   fi
@@ -405,7 +418,8 @@ scenario_upgrade() {
   [ "$(psql_pod "$p" xata -c "SELECT count(*) FROM smoke_log WHERE tag = 'before-upgrade'")" = 1 ] || fail "row lost"
   write_and_check after-upgrade
   amcheck "$p"
-  amcheck "$(replica)"
+  r="$(replica)"
+  amcheck "$r"
   switchover
   check_replication
   write_and_check after-upgrade-switchover

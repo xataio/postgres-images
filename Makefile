@@ -41,7 +41,8 @@ $(error Cannot write the $(SECURITY_LIB) manifest from $(CONFIG_FILE))
 endif
 override CONFIG_FILE := $(SECURITY_LIB_CONFIG)
 endif
-IMAGE_TAG ?= latest # Default tag; CI overrides with commit SHA
+# Default tag; CI overrides with commit SHA
+IMAGE_TAG ?= latest
 
 # GitHub token for private repository access
 GITHUB_TOKEN ?= $(shell echo $$GITHUB_TOKEN)
@@ -233,6 +234,14 @@ test: ## Run tests on the built image
 	@echo "Cleaning up test container..."
 	docker rm -f pg-test
 	@echo "All tests passed!"
+
+.PHONY: test-compat
+test-compat: ## Check extensions, locales and backup/restore offline
+	test/run.sh "$(FULL_IMAGE_NAME):$(IMAGE_TAG)" "$(PG_MAJOR)" "$(SECURITY_LIB)" "$(DOCKERFILE_DIR)"
+
+.PHONY: test-cnpg
+test-cnpg: ## Test on kind (set OLD_IMAGE to check image replacement)
+	test/cnpg-smoke.sh $(if $(OLD_IMAGE),--old "$(OLD_IMAGE)") "$(FULL_IMAGE_NAME):$(IMAGE_TAG)" "$(PG_MAJOR)" "$(SECURITY_LIB)"
 
 .PHONY: build-and-test
 build-and-test: build-local test ## Build locally and run tests
