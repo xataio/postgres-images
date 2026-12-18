@@ -34,7 +34,7 @@ postgresVersions = {
 }
 
 pgbackrestVersion = "2.60.1-1.pgdg12+1"
-postgisCliVersion = "3.7.0+dfsg-2.pgdg12+1"
+postgisCliVersion = "3.7.0+dfsg-3.pgdg12+1"
 
 function "pgPackageVersion" {
   params = [major]
