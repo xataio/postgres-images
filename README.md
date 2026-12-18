@@ -27,7 +27,9 @@ GITHUB_TOKEN="$(gh auth token)" make build-local TARGET=cnpg-postgres-plus-18
 
 The server package pins live in `docker-bake.hcl`. To build a previous
 minor, set `PG_VERSION_OVERRIDE` to its full PGDG package version and
-select a target for the same major.
+select a target for the same major. If a pinned extension requires a
+newer PostgreSQL version, the build fails. Use extension pins compatible
+with the requested minor.
 
 Set `"sql": false` in the extension manifest for a library without a SQL
 extension. Bake checks its shared object instead of a SQL version, and the

@@ -133,8 +133,18 @@ for pkg in ${pkgs}; do
 done
 debs=""
 if [ -f /fetch/pg-stat-monitor.deb ]; then debs="/fetch/pg-stat-monitor.deb"; fi
+# An extension can require a newer minor. Keep the server and client at
+# the requested version because Bake uses it for the image tag.
 apt-get install -y --no-install-recommends locales locales-all \
+    "postgresql-${PG_MAJOR}=${PG_VERSION}" "postgresql-client-${PG_MAJOR}=${PG_VERSION}" \
     ${pkgs} "postgis=${POSTGIS_CLI_VERSION}" "pgbackrest=${PGBACKREST_VERSION}" ${debs}
+for pkg in "postgresql-${PG_MAJOR}" "postgresql-client-${PG_MAJOR}"; do
+  installed="$(dpkg-query -W -f='${Version}' "$pkg")"
+  if [ "$installed" != "$PG_VERSION" ]; then
+    echo "Expected ${pkg}=${PG_VERSION}, got ${installed}" >&2
+    exit 1
+  fi
+done
 # Enable each "# <locale> <charmap>" line, not the comment text above them.
 # The archive adds locale names that the locales-all directories lack, and
 # initdb makes a collation for each name.
