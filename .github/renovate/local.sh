@@ -8,7 +8,7 @@ out="$(mktemp -d)"
 trap 'rm -rf "$out"' EXIT
 
 # The github-releases lookups need a token, and xatautils is a private
-# repository. Use GITHUB_TOKEN, as the Makefile does, or else the gh login.
+# repository. Use GITHUB_TOKEN or the gh login.
 token="${GITHUB_TOKEN:-$(gh auth token 2>/dev/null || true)}"
 if [ -z "$token" ]; then
   echo "warning: no GITHUB_TOKEN and no gh login, so xatautils cannot be checked" >&2
