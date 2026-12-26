@@ -173,8 +173,8 @@
     {
       "name": "hypopg",
       "package": "postgresql-18-hypopg",
-      "package_version": "1.4.5-2.pgdg12+1",
-      "version": "1.4.5",
+      "package_version": "1.4.6-1.pgdg12+1",
+      "version": "1.4.6",
       "description": "Hypothetical indexes for query planning",
       "docs_url": "https://hypopg.readthedocs.io/",
       "preload_required": false,
@@ -236,8 +236,8 @@
     {
       "name": "postgis",
       "package": "postgresql-18-postgis-3",
-      "package_version": "3.7.0+dfsg-2.pgdg12+1",
-      "version": "3.7.0",
+      "package_version": "3.7.1+dfsg-1.pgdg12+1",
+      "version": "3.7.1",
       "description": "PostGIS geometry and geography spatial types and functions",
       "docs_url": "https://postgis.net/",
       "preload_required": false,
@@ -292,7 +292,7 @@
     {
       "name": "pg_hint_plan",
       "package": "postgresql-18-pg-hint-plan",
-      "package_version": "1.8.1-1.pgdg12+2",
+      "package_version": "1.8.1-2.pgdg12+1",
       "version": "1.8.1",
       "description": "Query execution plan hinting",
       "docs_url": "https://github.com/ossc-db/pg_hint_plan",
@@ -321,8 +321,8 @@
     {
       "name": "pgrouting",
       "package": "postgresql-18-pgrouting",
-      "package_version": "4.0.3-1.pgdg12+1",
-      "version": "4.0.3",
+      "package_version": "4.1.0-1.pgdg12+1",
+      "version": "4.1.0",
       "description": "Routing functionality for PostGIS/PostgreSQL",
       "docs_url": "https://docs.pgrouting.org/",
       "preload_required": false,
@@ -722,8 +722,8 @@
     {
       "name": "postgis_raster",
       "package": "postgresql-18-postgis-3",
-      "version": "3.7.0",
-      "package_version": "3.7.0+dfsg-2.pgdg12+1",
+      "version": "3.7.1",
+      "package_version": "3.7.1+dfsg-1.pgdg12+1",
       "description": "PostGIS raster extension",
       "docs_url": "https://postgis.net/docs/RT_reference.html",
       "preload_required": false,
@@ -736,8 +736,8 @@
     {
       "name": "postgis_sfcgal",
       "package": "postgresql-18-postgis-3",
-      "version": "3.7.0",
-      "package_version": "3.7.0+dfsg-2.pgdg12+1",
+      "version": "3.7.1",
+      "package_version": "3.7.1+dfsg-1.pgdg12+1",
       "description": "PostGIS SFCGAL support",
       "docs_url": "https://postgis.net/docs/SFCGAL_User_Manual.html",
       "preload_required": false,
