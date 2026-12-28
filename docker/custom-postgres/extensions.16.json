@@ -282,19 +282,6 @@
       ]
     },
     {
-      "name": "postgis_tiger_geocoder",
-      "package": "postgresql-16-postgis-tiger-geocoder",
-      "package_version": "2025.2-2.pgdg12+1",
-      "version": "2025.2",
-      "description": "PostGIS tiger geocoder and reverse geocoder",
-      "docs_url": "https://postgis.net/docs/Extras.html#Tiger_Geocoder",
-      "preload_required": false,
-      "test_enabled": true,
-      "test_commands": [
-        "CREATE EXTENSION IF NOT EXISTS \"postgis_tiger_geocoder\" CASCADE;"
-      ]
-    },
-    {
       "name": "fuzzystrmatch",
       "version": "1.2",
       "description": "Determine similarities and distance between strings",
