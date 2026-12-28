@@ -18,11 +18,22 @@ jobs:
       - name: Checkout postgres-images
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
 
+      - name: Create maki token
+        id: maki-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.WORKFLOW_AUTH_CLIENT_ID }}
+          private-key: ${{ secrets.WORKFLOW_AUTH_PRIVATE_KEY }}
+          owner: xataio
+          repositories: maki
+          permission-contents: write
+          permission-pull-requests: write
+
       - name: Checkout maki repo
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
         with:
           repository: xataio/maki
-          token: ${{ secrets.GIT_TOKEN }}
+          token: ${{ steps.maki-token.outputs.token }}
           path: maki-repo
 
       - name: Install tools
@@ -169,7 +180,7 @@ jobs:
       - name: Create PR if changes exist
         working-directory: maki-repo
         env:
-          GH_TOKEN: ${{ secrets.GIT_TOKEN }}
+          GH_TOKEN: ${{ steps.maki-token.outputs.token }}
         run: |
           if git diff --quiet internal/postgresversions/versions.yaml; then
             echo "No changes to sync"

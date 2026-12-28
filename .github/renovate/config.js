@@ -5,9 +5,12 @@ module.exports = {
   platform: "github",
   repositories: ["xataio/postgres-images"],
   onboarding: false,
-  // Same commit identity that the frontend repository uses. The PR author is
-  // the owner of the token, which is xata-bot for GIT_TOKEN.
+  // Same commit identity that the frontend repository uses. Keep it, because
+  // Renovate stops updating a branch whose last commit has a different author.
   gitAuthor: "Xata Bot 🦋 <xata-bot@users.noreply.github.com>",
+  // The token belongs to the app, so Renovate must also find the open PRs
+  // that xata-bot authored.
+  ignorePrAuthor: true,
   requireConfig: "required",
   // postUpgradeTasks only run commands that match one of these patterns.
   allowedCommands: ["^python3 \\.github/renovate/post-upgrade\\.py$"],
