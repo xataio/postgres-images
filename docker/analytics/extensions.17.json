@@ -798,7 +798,7 @@
     {
       "name": "xatautils",
       "sql": false,
-      "version": "0.3.19",
+      "version": "0.3.20",
       "description": "Xata utilities (built from source)",
       "docs_url": "https://github.com/ClickHouse/pgprivs",
       "preload_required": true,
